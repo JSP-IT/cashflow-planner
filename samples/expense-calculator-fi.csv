@@ -1,0 +1,9 @@
+﻿Nimi;Kategoria;Tyyppi;Summa;Jakso;Maksukuukausi;Alv %;Summa sisältää alv:n;Prosenttia myynnistä;Mukana;Muistiinpanot
+Verstaan vuokra;Toimitilat;kiinteä;2150;kuukausittain;1;25,5;kyllä;;kyllä;
+Yritysvakuutus;Vakuutukset ja maksut;kiinteä;1450;vuosittain;3;0;ei;;kyllä;
+Kirjanpito;Palvelut;kiinteä;420;kuukausittain;1;25,5;ei;;kyllä;Kuukausikirjanpito
+Pakettiauton leasing;Ajoneuvot;kiinteä;890;kuukausittain;1;25,5;kyllä;;kyllä;
+Lainan lyhennys;Rahoitus;kiinteä;2400;neljännesvuosittain;2;0;ei;;kyllä;
+Korttimaksujen kulut;Maksut;muuttuva;;;;0;ei;1,2;kyllä;
+Materiaalit;Materiaalit;muuttuva;;;;0;ei;31;kyllä;
+Markkinointi;Markkinointi;kiinteä;300;kuukausittain;1;25,5;ei;;ei;Tauolla talven yli
