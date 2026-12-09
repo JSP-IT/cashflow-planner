@@ -112,12 +112,23 @@ describe('scenarios', () => {
     expect(f.flows.find((x) => x.direction === 'in')).toMatchObject({ date: '2026-02-09', plannedDate: '2026-01-10' });
   });
 
-  it('brings a delayed payment from before the opening date into the forecast', () => {
+  it('keeps a payment scheduled before the opening date out, even when delayed into the forecast', () => {
     const late = { ...newScenario('Late', []), expenseDelayDays: 10 };
     const before = item({ amount: 500, date: '2025-12-28' });
     const f = buildForecast(input({ settings: settings({ horizonMonths: 1 }), items: [before], scenario: late }), 'month');
-    expect(f.flows).toHaveLength(1);
-    expect(f.flows[0]!.date).toBe('2026-01-07');
+    expect(f.flows).toHaveLength(0);
+  });
+
+  it('does not count a planned payment twice when actuals cover its scheduled date', () => {
+    const late = { ...newScenario('Late', []), incomeDelayDays: 10 };
+    const s = settings({ horizonMonths: 2, actualsThrough: '2026-01-31' });
+    const received = actual({ date: '2026-01-10', direction: 'in', amount: 1001 });
+    const f = buildForecast(input({ settings: s, items: [sales], actuals: [received], scenario: late }), 'month');
+    // January's sales are the actual payment; February's planned sales (10 Feb) arrive on 20 Feb.
+    expect(f.flows.map((x) => [x.date, x.kind])).toEqual([
+      ['2026-01-10', 'actual'],
+      ['2026-02-20', 'planned'],
+    ]);
   });
 
   it('leaves out excluded items and adds the scenario’s own items', () => {

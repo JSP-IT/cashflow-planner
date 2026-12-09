@@ -42,21 +42,21 @@ export function inScenario(item: PlannedItem, scenario: Scenario): boolean {
 /**
  * The planned payments of a scenario within a range: every payment date of every item in the scenario, with the
  * scenario's change applied to each amount (rounded half away from zero to whole cents, per payment) and its delay to
- * each date. A payment delayed past the end of the range falls out of it; one delayed into it from before is included.
+ * each date. Only payments scheduled within the range count: a payment delayed past the end of the range falls out of
+ * it, and a payment scheduled before the range stays out even when the delay would move it in, because the opening
+ * balance (or the actual payments) already show what happened to it.
  */
 export function plannedFlows(items: readonly PlannedItem[], scenario: Scenario, range: Range): Flow[] {
   const flows: Flow[] = [];
-  const maxDelay = Math.max(scenario.incomeDelayDays, scenario.expenseDelayDays);
-  const from = addDays(range.start, -maxDelay);
   for (const item of items) {
     if (!inScenario(item, scenario)) continue;
     const income = item.direction === 'in';
     const delay = income ? scenario.incomeDelayDays : scenario.expenseDelayDays;
     const amount = applyChange(item.amount, income ? scenario.incomeChange : scenario.expenseChange);
     if (amount === 0) continue;
-    for (const plannedDate of occurrences(item.date, item.recurrence, from, range.end)) {
+    for (const plannedDate of occurrences(item.date, item.recurrence, range.start, range.end)) {
       const date = addDays(plannedDate, delay);
-      if (date < range.start || date > range.end) continue;
+      if (date > range.end) continue;
       flows.push({
         date,
         amount: income ? amount : -amount,
