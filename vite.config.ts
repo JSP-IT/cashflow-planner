@@ -44,11 +44,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     // The page itself: the newest from the server when it can be reached, otherwise the stored copy.
-    event.respondWith(fetch(request).catch(() => caches.match('./index.html', { ignoreSearch: true })));
+    event.respondWith(fetch(request).catch(() => caches.match('./index.html', { ignoreSearch: true, ignoreVary: true })));
     return;
   }
-  // Files with a content hash never change: the stored copy first.
-  event.respondWith(caches.match(request).then((cached) => cached ?? fetch(request)));
+  // Files with a content hash never change: the stored copy first. A Vary header (vite preview sends Vary: Origin)
+  // must not hide the copy from module script requests, which carry an Origin header.
+  event.respondWith(caches.match(request, { ignoreVary: true }).then((cached) => cached ?? fetch(request)));
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
