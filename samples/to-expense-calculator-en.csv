@@ -1,0 +1,11 @@
+﻿Name,Category,Type,Amount,Period,Payment month,VAT %,Amount includes VAT,Percent of revenue,Included,Notes
+Accounting and software,Other costs,fixed,610.00,monthly,1,0,yes,,yes,
+Bank loan repayment,Loans and financing,fixed,2400.00,quarterly,1,0,yes,,yes,
+Business insurance,Other costs,fixed,3620.00,annual,1,0,yes,,yes,
+Materials and supplies,Purchases,fixed,7400.00,monthly,1,0,yes,,yes,
+Prepayment of income tax,Taxes and VAT,fixed,1900.00,monthly,1,0,yes,,yes,
+Salaries,Salaries,fixed,14600.00,monthly,1,0,yes,,yes,
+Van leasing,Loans and financing,fixed,1780.00,monthly,1,0,yes,,yes,
+VAT,Taxes and VAT,fixed,3800.00,monthly,1,0,yes,,yes,
+Withholding tax and employer contributions,Taxes and VAT,fixed,5200.00,monthly,1,0,yes,,yes,
+Workshop rent,Rent and premises,fixed,2150.00,monthly,1,0,yes,,yes,

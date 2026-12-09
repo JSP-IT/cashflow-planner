@@ -1,0 +1,19 @@
+﻿Name,Direction,Amount,Date,Repeat,Every,Until,Occurrences,Weekend,Category,Scenario,Notes
+Workshop rent,payment,2150.00,2026-10-01,monthly,1,,,none,Rent and premises,,
+Private customers,income,5400.00,2026-10-02,weekly,1,,,none,Sales,,"Card and invoice payments, weekly on average."
+Van leasing,payment,1780.00,2026-10-05,monthly,1,,,none,Loans and financing,,
+Accounting and software,payment,610.00,2026-10-10,monthly,1,,,none,Other costs,,
+VAT,payment,3800.00,2026-10-12,monthly,1,,,next weekday,Taxes and VAT,,
+Withholding tax and employer contributions,payment,5200.00,2026-10-12,monthly,1,,,next weekday,Taxes and VAT,,
+Salaries,payment,14600.00,2026-10-15,monthly,1,,,previous weekday,Salaries,,
+Prepayment of income tax,payment,1900.00,2026-10-23,monthly,1,,,next weekday,Taxes and VAT,,
+Materials and supplies,payment,7400.00,2026-10-25,monthly,1,,,next weekday,Purchases,,
+Bank loan repayment,payment,2400.00,2026-10-28,monthly,3,,12,next weekday,Loans and financing,,
+Housing company maintenance contracts,income,12800.00,2026-10-31,monthly,1,,,previous weekday,Sales,,
+"Stairwell renovation, Seaside Housing Company",income,31375.00,2026-12-16,once,,,,none,Sales,,"Accepted quotation Q-2026-0041, payment term 14 days."
+Business insurance,payment,3620.00,2027-01-01,yearly,1,,,next weekday,Other costs,,
+"New van, down payment",payment,30000.00,2027-03-10,once,,,,none,Loans and financing,New van in spring,
+"New van, loan instalment",payment,1150.00,2027-04-05,monthly,1,,48,none,Loans and financing,New van in spring,
+"Facade project, first instalment",income,18000.00,2027-04-15,once,,,,none,Sales,,
+"Facade project, final instalment",income,24000.00,2027-06-15,once,,,,none,Sales,,
+Holiday pay,payment,8900.00,2027-06-15,once,,,,previous weekday,Salaries,,

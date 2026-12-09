@@ -1,0 +1,147 @@
+# Integrations with Quotation Calculator and Expense Calculator
+
+Cashflow Planner works on its own. It can also take data from two other JSP-IT applications, and give data back to
+one of them, through **files that the user moves**: there is no network connection between the applications, no
+shared database and no account. This page is the contract: what each file must contain, what Cashflow Planner does
+with it, and what it leaves out.
+
+| Application | What it does | Into Cashflow Planner | Out of Cashflow Planner |
+|---|---|---|---|
+| [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator) (Tarjouslaskuri) | Prices quotations with margins and VAT | Accepted (and optionally sent) quotations as expected income | – |
+| [Expense Calculator](https://github.com/JSP-IT/expense-calculator) (Kululaskuri) | Works out what a business costs to run and its break-even point | Fixed expenses as recurring payments | Recurring payments as fixed expenses |
+
+Expense Calculator answers "how much does running the business cost, and how much must we sell?". Cashflow Planner
+answers "**when** does the money come in and go out, and is there enough in the bank on every day?".
+
+## Quotation Calculator → expected income
+
+**Plan → From Quotation Calculator.**
+
+### The file
+
+Quotation Calculator's suite export document: the JSON that its `GET /api/suite/export` endpoint returns, saved as
+a file by an administrator. Cashflow Planner reads it from the file; it never calls the endpoint.
+
+```json
+{
+  "format": "quotation-calculator-suite-export",
+  "formatVersion": 1,
+  "data": {
+    "customers": [{ "id": 1, "name": "Seaside Housing Company" }],
+    "quotations": [
+      {
+        "id": 1,
+        "number": "Q-2026-0041",
+        "title": "Stairwell renovation",
+        "customerId": 1,
+        "status": "accepted",
+        "issueDate": "2026-11-20",
+        "validUntil": "2026-12-20",
+        "currencyCode": "EUR",
+        "totalIncludingVat": "31375.00",
+        "statusChangedAt": "2026-12-02T13:15:00Z"
+      }
+    ]
+  }
+}
+```
+
+The document has many more fields (lines, users, settings…); Cashflow Planner ignores them. It requires:
+
+| Field | Rule |
+|---|---|
+| `format` | Exactly `quotation-calculator-suite-export`; any other file is refused. |
+| `formatVersion` | An integer, 1 or higher. A version newer than 1 is refused with a request to update Cashflow Planner. |
+| `data.customers[]` | `id` (integer) and `name` (text, at most 200 characters). |
+| `data.quotations[]` | `id` (integer), `number` (text, at most 50), `title` (text, at most 300), `customerId` (integer or null), `status` (`draft`, `sent`, `accepted` or `rejected`), `issueDate` and `validUntil` (ISO dates), `currencyCode` (three letters), `totalIncludingVat` (a decimal **string** such as `"1549.30"`, never a JSON number), `statusChangedAt` (ISO date-time, null or missing). |
+
+A file larger than 64 MB, or any field that breaks these rules, is refused with the path of the field
+(`data.quotations[3].totalIncludingVat`) and nothing is imported.
+
+### What becomes income
+
+You choose which quotations to include (accepted; optionally sent), the payment term in days (default 14), the
+scenario they belong to (all scenarios, or one, for example "if the open quotations are accepted") and the category.
+
+| Quotation | Expected payment date |
+|---|---|
+| Accepted | The day of acceptance (`statusChangedAt`, or `issueDate` when Quotation Calculator did not record it) **plus the payment term** |
+| Sent (only when included) | The last day of validity (`validUntil`) **plus the payment term**: the latest the money could arrive if the customer accepts |
+
+- The amount is `totalIncludingVat`, rounded **half away from zero** to whole cents (`"1549.305"` → €1,549.31).
+- The name is "Quotation *number*: *title* (*customer*)" and the notes record the status, validity and payment term.
+  Each income is a one-off payment.
+- **Left out**, and listed before you import: drafts and rejected quotations; sent quotations unless included;
+  quotations in another currency than the plan; quotations already imported (matched by quotation number);
+  quotations without an amount; and payments that would fall before the plan's opening date.
+- Importing the same file again later adds only the quotations that were not imported yet. A quotation whose
+  amount or date changed must be edited (or deleted and imported again) by hand.
+
+An example file: [samples/quotation-calculator-export.json](../samples/quotation-calculator-export.json).
+
+## Expense Calculator → recurring payments
+
+**Plan → From Expense Calculator.**
+
+### The file
+
+Expense Calculator's expense CSV (the CSV export of a scenario's expenses), in English or Finnish, exactly as it
+writes it:
+
+| English | Finnish | Used for |
+|---|---|---|
+| Name | Nimi | The payment's name (required) |
+| Category | Kategoria | The category; new names become new categories |
+| Type | Tyyppi | `fixed` / `kiinteä` is imported; `variable` / `muuttuva` is skipped (required) |
+| Amount | Summa | The amount per period (two decimals) |
+| Period | Jakso | `monthly` / `kuukausittain`, `quarterly` / `neljännesvuosittain`, `annual` / `vuosittain` (default monthly) |
+| Payment month | Maksukuukausi | For quarterly and annual expenses, the month (1–12) of a payment (default 1) |
+| VAT % | Alv % | The VAT rate, up to four decimals (`25.5`) |
+| Amount includes VAT | Summa sisältää alv:n | `yes` / `kyllä` or `no` / `ei` |
+| Percent of revenue | Prosenttia myynnistä | Not used |
+| Included | Mukana | `no` / `ei` skips the expense |
+| Notes | Muistiinpanot | The payment's notes |
+
+Comma or semicolon delimited, with or without a byte order mark; decimal points or commas.
+
+### What becomes a payment
+
+- Each **fixed, included** expense becomes a recurring payment: monthly, every three months, or yearly, on the
+  **day of the month you choose** (default the 1st; the last day in shorter months when you choose 29–31).
+- The **first payment** is the first date on or after the plan's opening date that fits the period and payment
+  month: a quarterly expense with payment month 2 is paid in February, May, August and November.
+- **VAT:** the planner plans what leaves the bank account. By default, VAT is added to amounts entered without VAT:
+  `amount × (1 + rate)`, rounded half away from zero to whole cents (€420.00 + 25.5 % = €527.10). Amounts that
+  already include VAT are used as they are. You can also choose to use every amount as written.
+- **Skipped**, and listed before you import: variable expenses (a percentage of revenue: Cashflow Planner has no
+  revenue model) and expenses that are excluded in Expense Calculator.
+- You can replace the payments imported from Expense Calculator earlier, so that importing an updated file does not
+  count the same expenses twice.
+
+Example files: [samples/expense-calculator-en.csv](../samples/expense-calculator-en.csv) and
+[samples/expense-calculator-fi.csv](../samples/expense-calculator-fi.csv).
+
+## Cashflow Planner → Expense Calculator
+
+**Plan → To Expense Calculator** writes the same expense CSV, which Expense Calculator imports as fixed expenses:
+
+- Payments that belong to all scenarios and repeat **monthly** (period `monthly`), **every three months**
+  (`quarterly`, payment month 1–3 from the first payment) or **yearly / every twelve months** (`annual`, payment
+  month of the first payment).
+- Type `fixed`, VAT 0 % and "Amount includes VAT" `yes`: the amount is what is paid, so Expense Calculator counts it
+  in full without adding VAT. Included `yes`. The category name and notes are copied.
+- Weekly, one-off and other intervals, income and scenario-only payments are left out; the application says how many.
+- English or Finnish headers and number format follow the interface language.
+
+## Other data
+
+- **Planned and actual payments** as CSV: see [csv-format.md](csv-format.md).
+- **Everything** as a JSON backup: see [backup-format.md](backup-format.md).
+
+## Versioning
+
+- The Quotation Calculator document is versioned by its `formatVersion`; Cashflow Planner reads version 1 and refuses
+  newer versions instead of guessing.
+- The Expense Calculator CSV is matched by its column names. If Expense Calculator renames a column, the import
+  reports the missing column.
+- A change to these contracts is listed in the changelog of each application.

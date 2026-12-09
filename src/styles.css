@@ -1159,6 +1159,10 @@ label.checkbox {
 .chart-note {
   fill: var(--muted);
   font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .chart-note.strong {
@@ -1717,6 +1721,10 @@ label.checkbox {
 
   .page-break {
     break-before: page;
+  }
+
+  .key-figures {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .chart-plot svg {
