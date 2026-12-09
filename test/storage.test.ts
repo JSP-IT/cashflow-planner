@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { initialData, newPlannedItem, newScenario } from '../src/domain/defaults';
+import type { AppData } from '../src/domain/types';
+import { BackupError, createBackup, parseBackup } from '../src/io/backup';
+import { Database } from '../src/storage/db';
+import { AppStore, LimitError } from '../src/storage/store';
+import { recurring } from './helpers';
+
+let dbNo = 0;
+async function openStore(name = `test-${++dbNo}`) {
+  const db = await Database.open(name);
+  const store = await AppStore.open('en', db, '2026-12-09');
+  return { db, store, name };
+}
+
+async function reopen(name: string) {
+  const db = await Database.open(name);
+  return (await db.load())!;
+}
+
+function sampleData(): AppData {
+  const data = initialData('fi', '2026-12-09');
+  const scenario = newScenario('Hidas kevät', [0]);
+  const rent = newPlannedItem({ name: 'Vuokra', direction: 'out', amount: 215_000, date: '2026-12-01', recurrence: recurring({}), categoryId: 'premises' });
+  const van = newPlannedItem({ name: 'Pakettiauto', direction: 'out', amount: 3_000_000, date: '2027-03-01', scenarioId: scenario.id, notes: 'Rivi 1\nRivi 2' });
+  return {
+    ...data,
+    settings: { ...data.settings, companyName: 'Esimerkki Oy', openingBalance: -12_345, minimumBalance: 500_000, actualsThrough: '2026-12-08', activeScenarioId: scenario.id },
+    scenarios: [...data.scenarios, { ...scenario, incomeChange: -2000, incomeDelayDays: 14, excludedItemIds: [rent.id] }],
+    items: [rent, van],
+    actuals: [
+      {
+        id: 'a1',
+        version: 3,
+        createdAt: '2026-12-02T10:00:00.000Z',
+        updatedAt: '2026-12-03T10:00:00.000Z',
+        date: '2026-12-01',
+        name: 'Vuokra joulukuu',
+        direction: 'out',
+        amount: 215_000,
+        categoryId: 'premises',
+        notes: '',
+        source: 'csv',
+        sourceRef: '',
+      },
+    ],
+  };
+}
+
+describe('storage', () => {
+  it('starts an empty plan with default categories and the base plan', async () => {
+    const { store, name } = await openStore();
+    expect(store.data.settings.openingDate).toBe('2026-12-01');
+    expect(store.data.categories.length).toBeGreaterThan(5);
+    expect(store.data.scenarios.map((s) => s.id)).toEqual(['base']);
+    expect((await reopen(name)).settings.language).toBe('en');
+  });
+
+  it('stores changes and increases the version of changed records', async () => {
+    const { store, name } = await openStore();
+    const item = store.saveItem(newPlannedItem({ name: 'Rent', direction: 'out', amount: 1000, date: '2026-12-01' }));
+    expect(item.version).toBe(1);
+    const changed = store.saveItem({ ...item, amount: 2000 });
+    expect(changed.version).toBe(2);
+    expect(changed.createdAt).toBe(item.createdAt);
+    store.updateSettings((s) => ({ ...s, openingBalance: 500 }));
+    await store.flush();
+    expect(store.getState().status).toBe('saved');
+    const saved = await reopen(name);
+    expect(saved.items).toEqual([changed]);
+    expect(saved.settings.openingBalance).toBe(500);
+    expect(saved.settings.version).toBe(2);
+  });
+
+  it('keeps items without a category when the category is deleted', async () => {
+    const { store, name } = await openStore();
+    const item = store.saveItem(newPlannedItem({ name: 'Rent', direction: 'out', amount: 1000, date: '2026-12-01', categoryId: 'premises' }));
+    store.deleteCategory('premises');
+    await store.flush();
+    const saved = await reopen(name);
+    expect(saved.categories.some((c) => c.id === 'premises')).toBe(false);
+    expect(saved.items[0]).toMatchObject({ id: item.id, categoryId: null, version: 2 });
+  });
+
+  it('deletes a scenario with its own items and returns to the base plan', async () => {
+    const { store, name } = await openStore();
+    const scenario = store.saveScenario(newScenario('Van', [0]));
+    store.saveItem(newPlannedItem({ name: 'Van', direction: 'out', amount: 1000, date: '2026-12-01', scenarioId: scenario.id }));
+    const shared = store.saveItem(newPlannedItem({ name: 'Rent', direction: 'out', amount: 1000, date: '2026-12-01' }));
+    store.updateSettings((s) => ({ ...s, activeScenarioId: scenario.id }));
+    store.deleteScenario(scenario.id);
+    store.deleteScenario('base');
+    await store.flush();
+    const saved = await reopen(name);
+    expect(saved.scenarios.map((s) => s.id)).toEqual(['base']);
+    expect(saved.items.map((i) => i.id)).toEqual([shared.id]);
+    expect(saved.settings.activeScenarioId).toBe('base');
+  });
+
+  it('excludes an item from a scenario and forgets it when the item is deleted', async () => {
+    const { store, name } = await openStore();
+    const scenario = store.saveScenario(newScenario('Lean', [0]));
+    const item = store.saveItem(newPlannedItem({ name: 'Rent', direction: 'out', amount: 1000, date: '2026-12-01' }));
+    store.setExcluded(scenario.id, item.id, true);
+    expect(store.data.scenarios[1]!.excludedItemIds).toEqual([item.id]);
+    store.deleteItem(item.id);
+    await store.flush();
+    expect((await reopen(name)).scenarios[1]!.excludedItemIds).toEqual([]);
+  });
+
+  it('keeps the base plan without changes', async () => {
+    const { store } = await openStore();
+    const saved = store.saveScenario({ ...store.data.scenarios[0]!, name: 'Plan', incomeChange: 500, excludedItemIds: ['x'] });
+    expect(saved).toMatchObject({ name: 'Plan', incomeChange: 0, excludedItemIds: [] });
+  });
+
+  it('refuses to go over the limits', async () => {
+    const { store } = await openStore();
+    const many = Array.from({ length: 2001 }, (_, i) => newPlannedItem({ name: `Item ${i}`, direction: 'in', amount: 1, date: '2026-12-01' }));
+    expect(() => store.importItems(many)).toThrow(LimitError);
+    expect(store.data.items).toHaveLength(0);
+  });
+
+  it('imports items in addition to or instead of the existing ones', async () => {
+    const { store, name } = await openStore();
+    const scenario = store.saveScenario(newScenario('Lean', [0]));
+    const first = store.saveItem(newPlannedItem({ name: 'Old', direction: 'out', amount: 1, date: '2026-12-01' }));
+    store.setExcluded(scenario.id, first.id, true);
+    const imported = [newPlannedItem({ name: 'New', direction: 'in', amount: 2, date: '2026-12-02' })];
+    store.importItems(imported);
+    expect(store.data.items).toHaveLength(2);
+    store.importItems(imported, true);
+    await store.flush();
+    const saved = await reopen(name);
+    expect(saved.items.map((i) => i.name)).toEqual(['New']);
+    expect(saved.scenarios[1]!.excludedItemIds).toEqual([]);
+  });
+});
+
+describe('backups', () => {
+  it('round-trips all data exactly', () => {
+    const data = sampleData();
+    const text = JSON.stringify(createBackup(data, new Date('2026-12-09T12:00:00Z')));
+    expect(parseBackup(text)).toEqual(data);
+  });
+
+  it('restores a backup into the browser, replacing everything', async () => {
+    const { store, name } = await openStore();
+    store.saveItem(newPlannedItem({ name: 'To be replaced', direction: 'out', amount: 1, date: '2026-12-01' }));
+    const data = sampleData();
+    await store.replaceAll(parseBackup(JSON.stringify(createBackup(data))));
+    expect(store.data).toEqual(data);
+    const saved = await reopen(name);
+    expect(saved.items.map((i) => i.name).sort()).toEqual(['Pakettiauto', 'Vuokra']);
+    expect(saved.categories.length).toBe(data.categories.length);
+    expect(saved.actuals).toEqual(data.actuals);
+    expect(saved.settings).toEqual(data.settings);
+    expect(saved.scenarios).toEqual(data.scenarios);
+  });
+
+  it('reads a backup with a byte order mark and drops unknown fields', () => {
+    const backup = createBackup(sampleData()) as unknown as Record<string, unknown>;
+    backup.extra = 'ignored';
+    (backup.items as Record<string, unknown>[])[0]!.colour = 'red';
+    const data = parseBackup(String.fromCharCode(0xfeff) + JSON.stringify(backup));
+    expect(data.items[0]).not.toHaveProperty('colour');
+    expect(data).not.toHaveProperty('extra');
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests break backups field by field
+  const broken: [string, (b: Record<string, any>) => void, string][] = [
+    ['an amount with decimals', (b) => (b.items[0].amount = 10.5), 'items[0].amount'],
+    ['a negative amount', (b) => (b.actuals[0].amount = -1), 'actuals[0].amount'],
+    ['an impossible date', (b) => (b.items[0].date = '2026-02-30'), 'items[0].date'],
+    ['an unknown frequency', (b) => (b.items[0].recurrence.frequency = 'daily'), 'items[0].recurrence.frequency'],
+    ['an end before the first date', (b) => (b.items[0].recurrence.until = '2026-01-01'), 'items[0].recurrence.until'],
+    ['an unknown category', (b) => (b.items[0].categoryId = 'nope'), 'items[0].categoryId'],
+    ['an unknown scenario', (b) => (b.items[1].scenarioId = 'nope'), 'items[1].scenarioId'],
+    ['an unknown excluded item', (b) => (b.scenarios[1].excludedItemIds = ['nope']), 'scenarios[1].excludedItemIds[0]'],
+    ['a missing base plan', (b) => b.scenarios.shift(), 'settings.activeScenarioId'],
+    ['a base plan with changes', (b) => (b.scenarios[0].incomeChange = 100), 'scenarios[0]'],
+    ['a duplicate id', (b) => (b.items[1].id = b.items[0].id), 'items[1].id'],
+    ['an unknown active scenario', (b) => (b.settings.activeScenarioId = 'nope'), 'settings.activeScenarioId'],
+    ['a change over the limit', (b) => (b.scenarios[1].incomeChange = 10_001), 'scenarios[1].incomeChange'],
+    ['a control character in a name', (b) => (b.items[0].name = 'Bad\u0007name'), 'items[0].name'],
+    ['an empty name', (b) => (b.items[0].name = '  '), 'items[0].name'],
+    ['a horizon over 36 months', (b) => (b.settings.horizonMonths = 37), 'settings.horizonMonths'],
+    ['an unknown currency', (b) => (b.settings.currency = 'BTC'), 'settings.currency'],
+  ];
+
+  it.each(broken)('refuses %s', (_what, change, path) => {
+    const backup = JSON.parse(JSON.stringify(createBackup(sampleData())));
+    if (path === 'settings.activeScenarioId' && _what === 'a missing base plan') backup.settings.activeScenarioId = backup.scenarios[1].id;
+    change(backup);
+    let error: unknown;
+    try {
+      parseBackup(JSON.stringify(backup));
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(BackupError);
+    expect((error as BackupError).path).toBe(_what === 'a missing base plan' ? 'scenarios' : path);
+  });
+
+  it('refuses files that are not backups', () => {
+    const code = (text: string) => {
+      try {
+        parseBackup(text);
+      } catch (e) {
+        return (e as BackupError).code;
+      }
+      return 'ok';
+    };
+    expect(code('not json')).toBe('notJson');
+    expect(code('[]')).toBe('notBackup');
+    expect(code(JSON.stringify({ format: 'price-list-builder-backup', version: 1 }))).toBe('notBackup');
+    expect(code(JSON.stringify({ ...createBackup(sampleData()), version: 2 }))).toBe('newerVersion');
+  });
+
+  it('leaves the stored data unchanged when a backup is refused', async () => {
+    const { store, name } = await openStore();
+    const item = store.saveItem(newPlannedItem({ name: 'Keep me', direction: 'out', amount: 1, date: '2026-12-01' }));
+    await store.flush();
+    expect(() => parseBackup('{"format":"cashflow-planner-backup","version":1}')).toThrow(BackupError);
+    expect((await reopen(name)).items).toEqual([item]);
+  });
+});
