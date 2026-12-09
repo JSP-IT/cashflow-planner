@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+release
+docs
+samples
+test
+e2e
+test-results
+playwright-report
+.git
+.github
+*.log

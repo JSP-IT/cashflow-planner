@@ -1,0 +1,11 @@
+{
+  "name": "Cashflow Planner",
+  "short_name": "Cashflow",
+  "description": "Cash flow planning for small businesses. Data stays in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0e5e55",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

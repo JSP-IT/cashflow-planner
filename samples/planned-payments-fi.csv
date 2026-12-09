@@ -1,0 +1,19 @@
+﻿Nimi;Suunta;Summa;Päivä;Toisto;Välein;Päättyy;Kertoja;Viikonloppu;Kategoria;Skenaario;Muistiinpanot
+Verstaan vuokra;meno;2150,00;2026-10-01;kuukausittain;1;;;ei siirtoa;Vuokra ja toimitilat;;
+Yksityisasiakkaat;tulo;5400,00;2026-10-02;viikoittain;1;;;ei siirtoa;Myynti;;Kortti- ja laskumaksut, keskimäärin viikoittain.
+Pakettiautojen leasing;meno;1780,00;2026-10-05;kuukausittain;1;;;ei siirtoa;Lainat ja rahoitus;;
+Kirjanpito ja ohjelmistot;meno;610,00;2026-10-10;kuukausittain;1;;;ei siirtoa;Muut kulut;;
+Arvonlisävero;meno;3800,00;2026-10-12;kuukausittain;1;;;seuraava arkipäivä;Verot ja ALV;;
+Ennakonpidätykset ja työnantajamaksut;meno;5200,00;2026-10-12;kuukausittain;1;;;seuraava arkipäivä;Verot ja ALV;;
+Palkat;meno;14600,00;2026-10-15;kuukausittain;1;;;edellinen arkipäivä;Palkat;;
+Ennakkovero;meno;1900,00;2026-10-23;kuukausittain;1;;;seuraava arkipäivä;Verot ja ALV;;
+Materiaalit ja tarvikkeet;meno;7400,00;2026-10-25;kuukausittain;1;;;seuraava arkipäivä;Ostot;;
+Pankkilainan lyhennys;meno;2400,00;2026-10-28;kuukausittain;3;;12;seuraava arkipäivä;Lainat ja rahoitus;;
+Taloyhtiöiden huoltosopimukset;tulo;12800,00;2026-10-31;kuukausittain;1;;;edellinen arkipäivä;Myynti;;
+Porraskäytävän remontti, As Oy Rantapuisto;tulo;31375,00;2026-12-16;kerran;;;;ei siirtoa;Myynti;;Hyväksytty tarjous Q-2026-0041, maksuehto 14 pv.
+Yritysvakuutus;meno;3620,00;2027-01-01;vuosittain;1;;;seuraava arkipäivä;Muut kulut;;
+Uusi pakettiauto, käsiraha;meno;30000,00;2027-03-10;kerran;;;;ei siirtoa;Lainat ja rahoitus;Uusi pakettiauto keväällä;
+Uusi pakettiauto, lainaerä;meno;1150,00;2027-04-05;kuukausittain;1;;48;ei siirtoa;Lainat ja rahoitus;Uusi pakettiauto keväällä;
+Julkisivuprojekti, 1. erä;tulo;18000,00;2027-04-15;kerran;;;;ei siirtoa;Myynti;;
+Julkisivuprojekti, loppuerä;tulo;24000,00;2027-06-15;kerran;;;;ei siirtoa;Myynti;;
+Lomarahat;meno;8900,00;2027-06-15;kerran;;;;edellinen arkipäivä;Palkat;;

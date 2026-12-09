@@ -1,0 +1,9 @@
+﻿Name,Category,Type,Amount,Period,Payment month,VAT %,Amount includes VAT,Percent of revenue,Included,Notes
+Workshop rent,Premises,fixed,2150,monthly,1,25.5,yes,,yes,
+Business insurance,Insurance and fees,fixed,1450,annual,3,0,no,,yes,
+Accounting,Services,fixed,420,monthly,1,25.5,no,,yes,Monthly bookkeeping
+Van leasing,Vehicles,fixed,890,monthly,1,25.5,yes,,yes,
+Loan repayment,Financing,fixed,2400,quarterly,2,0,no,,yes,
+Card payment fees,Fees,variable,,,,0,no,1.2,yes,
+Materials,Materials,variable,,,,0,no,31,yes,
+Marketing,Marketing,fixed,300,monthly,1,25.5,no,,no,Paused for the winter
