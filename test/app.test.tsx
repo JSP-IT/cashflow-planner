@@ -66,10 +66,10 @@ describe('application', () => {
     expect(screen.getByRole('rowheader', { name: 'Rent' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Forecast' }));
-    expect(await screen.findByText(/The balance turns negative on 10 May 2026\. The lowest balance is −€3,800\.00 on 10 Feb 2027\./)).toBeInTheDocument();
+    expect(await screen.findByText(/The balance turns negative on 10 May 2026\. The lowest balance is -€3,800\.00 on 10 Feb 2027\./)).toBeInTheDocument();
     const may = screen.getByRole('row', { name: /May 2026/ });
     expect(within(may).getByText('Negative')).toBeInTheDocument();
-    expect(within(may).getAllByText('−€200.00').length).toBeGreaterThan(0);
+    expect(within(may).getAllByText('-€200.00').length).toBeGreaterThan(0);
 
     // Saved in the browser database.
     await stores[0]!.flush();
