@@ -33,6 +33,9 @@ export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 export interface Backup extends AppData {
   format: typeof BACKUP_FORMAT;
+  /** The format version under the name of the JSP-IT interoperability standard. */
+  formatVersion: number;
+  /** The same format version under its original name, for readers of the first release. */
   version: number;
   app: 'cashflow-planner';
   exportedAt: string;
@@ -41,6 +44,7 @@ export interface Backup extends AppData {
 export function createBackup(data: AppData, now = new Date()): Backup {
   return {
     format: BACKUP_FORMAT,
+    formatVersion: BACKUP_VERSION,
     version: BACKUP_VERSION,
     app: 'cashflow-planner',
     exportedAt: now.toISOString(),
@@ -250,8 +254,11 @@ export function readBackup(value: unknown): AppData {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new BackupError('notBackup');
   const root = value as Obj;
   if (root.format !== BACKUP_FORMAT) throw new BackupError('notBackup');
-  if (typeof root.version !== 'number' || !Number.isSafeInteger(root.version) || root.version < 1) throw new BackupError('notBackup');
-  if (root.version > BACKUP_VERSION) throw new BackupError('newerVersion');
+  // Backups since 0.1.1 carry the format version as both formatVersion and version; those of 0.1.0 only as version.
+  // formatVersion wins when it is there.
+  const formatVersion = root.formatVersion !== undefined ? root.formatVersion : root.version;
+  if (typeof formatVersion !== 'number' || !Number.isSafeInteger(formatVersion) || formatVersion < 1) throw new BackupError('notBackup');
+  if (formatVersion > BACKUP_VERSION) throw new BackupError('newerVersion');
   const r = Reader.of(root, '');
 
   const settings = readSettings(root.settings);
