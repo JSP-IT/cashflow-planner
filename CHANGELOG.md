@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
+Conformance with version 1.0.0 of the JSP-IT application interoperability standard.
+
+### Added
+
+- Backups carry the format version also as `formatVersion`, the name the standard uses, next to `version`. Restoring
+  reads `formatVersion` and falls back to `version`, so backups of 0.1.0 are restored as before, and 0.1.0 can
+  restore the new backups.
+- An *Interoperability* section in the README: the areas of the standard the application adopts and the tests of
+  each.
+- A test that the Finnish and English texts have the same keys and placeholders.
+
+### Changed
+
+- Amounts and percentages are formatted with the browser's locale data (`Intl.NumberFormat`) instead of by hand.
+  Finnish looks the same (`1 234,50 €`). In English, negative amounts and percentages have a hyphen-minus (`-€200.00`), and Swedish,
+  Norwegian and Danish crowns are shown as `kr 1,234.50`; in Finnish as `1 234,50 SEK`, `NOK` and `DKK`, which
+  tells them apart. Values in input fields and CSV files are unchanged.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
@@ -33,5 +53,6 @@ All notable changes to this project are documented in this file. The format is b
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/cashflow-planner/releases/tag/v0.1.0

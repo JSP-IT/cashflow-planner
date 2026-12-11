@@ -1,6 +1,6 @@
 {
   "name": "cashflow-planner",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Plan the cash flow of a small business in the browser: opening balance, expected income and payments, recurring transactions, weekly and monthly forecasts, scenarios and actuals. Data stays on your device.",
   "license": "MIT",
