@@ -214,7 +214,27 @@ describe('backups', () => {
     expect(code('not json')).toBe('notJson');
     expect(code('[]')).toBe('notBackup');
     expect(code(JSON.stringify({ format: 'price-list-builder-backup', version: 1 }))).toBe('notBackup');
-    expect(code(JSON.stringify({ ...createBackup(sampleData()), version: 2 }))).toBe('newerVersion');
+    const backup = createBackup(sampleData());
+    expect(code(JSON.stringify({ ...backup, formatVersion: 2, version: 2 }))).toBe('newerVersion');
+    expect(code(JSON.stringify({ ...backup, formatVersion: 2 }))).toBe('newerVersion');
+    const { formatVersion: _formatVersion, ...firstRelease } = backup;
+    expect(code(JSON.stringify({ ...firstRelease, version: 2 }))).toBe('newerVersion');
+    expect(code(JSON.stringify({ ...backup, formatVersion: '1' }))).toBe('notBackup');
+    expect(code(JSON.stringify({ ...backup, formatVersion: 0 }))).toBe('notBackup');
+  });
+
+  it('writes the format version as formatVersion and version, and reads either', () => {
+    const backup = createBackup(sampleData());
+    expect(backup.formatVersion).toBe(1);
+    expect(backup.version).toBe(backup.formatVersion);
+    expect(Object.keys(backup).slice(0, 3)).toEqual(['format', 'formatVersion', 'version']);
+    const expected = parseBackup(JSON.stringify(backup));
+    const { formatVersion: _formatVersion, ...firstRelease } = backup;
+    const { version: _version, ...standardOnly } = backup;
+    expect(parseBackup(JSON.stringify(firstRelease))).toEqual(expected);
+    expect(parseBackup(JSON.stringify(standardOnly))).toEqual(expected);
+    // formatVersion wins over version when both are there.
+    expect(parseBackup(JSON.stringify({ ...backup, version: 99 }))).toEqual(expected);
   });
 
   it('leaves the stored data unchanged when a backup is refused', async () => {

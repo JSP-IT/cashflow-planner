@@ -1,5 +1,6 @@
 {
   "format": "cashflow-planner-backup",
+  "formatVersion": 1,
   "version": 1,
   "app": "cashflow-planner",
   "exportedAt": "2026-12-09T15:43:59.032Z",

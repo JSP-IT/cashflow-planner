@@ -96,14 +96,34 @@ describe('parsing', () => {
 });
 
 describe('formatting', () => {
-  it('formats amounts in both languages', () => {
+  // The expected texts are what the locale data of Node.js 24 gives (CLDR). Finnish groups with a no-break space and
+  // writes a minus sign (U+2212); English writes a hyphen-minus.
+  it('formats amounts in both languages with the locale data', () => {
     expect(formatAmount(123_450, 'fi')).toBe(`1${NBSP}234,50`);
     expect(formatAmount(123_450, 'en')).toBe('1,234.50');
-    expect(formatAmount(-5, 'en')).toBe(`${MINUS}0.05`);
+    expect(formatAmount(-5, 'en')).toBe('-0.05');
+    expect(formatAmount(-5, 'fi')).toBe(`${MINUS}0,05`);
     expect(formatAmount(123_456, 'en', false)).toBe('1,235');
-    expect(formatMoney(-123_450, 'EUR', 'en')).toBe(`${MINUS}€1,234.50`);
+    expect(formatAmount(-123_450, 'en', false)).toBe('-1,235');
+    expect(formatAmount(-40, 'en', false)).toBe('0');
+    expect(formatMoney(-123_450, 'EUR', 'en')).toBe('-€1,234.50');
     expect(formatMoney(123_450, 'EUR', 'fi')).toBe(`1${NBSP}234,50${NBSP}€`);
-    expect(formatMoney(100, 'SEK', 'en')).toBe(`1.00${NBSP}kr`);
+    expect(formatMoney(-123_450, 'EUR', 'fi')).toBe(`${MINUS}1${NBSP}234,50${NBSP}€`);
+    expect(formatMoney(100, 'SEK', 'en')).toBe(`kr${NBSP}1.00`);
+    expect(formatMoney(100, 'USD', 'en')).toBe('$1.00');
+    expect(formatMoney(250_000, 'GBP', 'en', false)).toBe('£2,500');
+  });
+
+  it('formats every amount exactly, as the input format with grouping and the locale minus', () => {
+    const values = [1, 5, 10, 99, 100, 105, 123_450, 999_999, 100_000_001, 2_147_483_647, 9_999_999_999, 10_000_000_000];
+    for (const cents of [0, ...values, ...values.map((v) => -v)]) {
+      for (const language of ['fi', 'en'] as const) {
+        const shown = formatAmount(cents, language);
+        const plain = (language === 'fi' ? shown.replace(/\s/g, '').replace(',', '.') : shown.replace(/,/g, '')).replace(MINUS, '-');
+        expect(plain).toBe(formatMoneyInput(cents, language).replace(',', '.'));
+        expect(parseSignedMoney(shown)).toBe(cents);
+      }
+    }
   });
 
   it('formats input values that parse back unchanged', () => {
@@ -117,10 +137,15 @@ describe('formatting', () => {
 
   it('formats percentages and axis amounts', () => {
     expect(formatPercent(1250, 'fi')).toBe(`12,5${NBSP}%`);
-    expect(formatPercent(-2000, 'en')).toBe(`${MINUS}20%`);
+    expect(formatPercent(-2000, 'en')).toBe('-20%');
+    expect(formatPercent(-2000, 'fi', true)).toBe(`${MINUS}20${NBSP}%`);
     expect(formatPercent(500, 'en', true)).toBe('+5%');
+    expect(formatPercent(1205, 'en')).toBe('12.05%');
+    expect(formatPercentInput(-1250, 'fi')).toBe('-12,5');
     expect(parsePercent(formatPercentInput(-1250, 'fi'))).toBe(-1250);
     expect(formatAxisAmount(1_200_000, 'en')).toBe('12,000');
+    expect(formatAxisAmount(-1_200_000, 'en')).toBe('-12,000');
     expect(formatAxisAmount(-250_000_000, 'fi')).toBe(`${MINUS}2,5${NBSP}M`);
+    expect(formatAxisAmount(300_000_000, 'en')).toBe('3M');
   });
 });

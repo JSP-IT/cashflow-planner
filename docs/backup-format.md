@@ -10,6 +10,7 @@ files.
 ```json
 {
   "format": "cashflow-planner-backup",
+  "formatVersion": 1,
   "version": 1,
   "app": "cashflow-planner",
   "exportedAt": "2026-12-09T10:15:00.000Z",
@@ -24,7 +25,12 @@ files.
 | Field | Contents |
 |---|---|
 | `format` | Always `cashflow-planner-backup`. Any other file is refused. |
-| `version` | The format version, currently `1`. A newer version is refused with a request to update the application. |
+| `formatVersion` | The format version, currently `1`, under the name that the [JSP-IT interoperability standard](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/interoperability/README.md#versioned-json-documents) uses for every export. Written since 0.1.1. |
+| `version` | The same format version under its original name, always equal to `formatVersion`. Written so that version 0.1.0 can still read new backups. |
+
+Reading uses `formatVersion` when it is there and `version` otherwise, so backups of 0.1.0, which have only `version`,
+are read as before. A newer format version than the application knows is refused with a request to update the
+application; the version grows only with an incompatible change.
 | `app`, `exportedAt` | The application and the time of the export (ISO 8601, UTC). Informative. |
 
 **Money** is always an integer number of cents (`2150.00` € is `215000`), **percentages** are integers in hundredths

@@ -38,6 +38,7 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 - [Backups, storage and offline use](#backups-storage-and-offline-use)
 - [Example company and sample files](#example-company-and-sample-files)
 - [Deployment](#deployment)
+- [Interoperability](#interoperability)
 - [Development](#development)
 - [What Cashflow Planner is not](#what-cashflow-planner-is-not)
 - [Security](#security)
@@ -110,7 +111,7 @@ Open http://localhost:8080 (set `PORT=9000` to use another port). A ready-made i
 docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.1
 ```
 
-**From a release:** download `cashflow-planner-v0.1.0.zip` from the
+**From a release:** download `cashflow-planner-v0.1.1.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -268,6 +269,27 @@ work, without the extra protection of the Content-Security-Policy header.
 **On one computer:** run `npx vite preview` after `npm run build`, or any local static file server. Opening
 `index.html` directly from the file system does not work, because browsers do not load JavaScript modules from
 `file://` addresses.
+
+## Interoperability
+
+Cashflow Planner adopts areas 1, 3, 7, 8, 9 and 10 of the
+[JSP-IT application interoperability standard](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/interoperability/README.md),
+version **1.0.0**. It is a browser app: there is no server, so it has **no API, no events or webhooks and no sign-in**
+yet, and areas 2 (REST APIs), 4 (OpenID Connect), 5 (events and webhooks) and 6 (idempotency) do not apply. A server
+mode that would add them is planned in
+[JSP-IT/jsp-business-suite#35](https://github.com/JSP-IT/jsp-business-suite/issues/35).
+
+| Area | In Cashflow Planner | Tests |
+|---|---|---|
+| 1. Independent deployment | A static site with its own data store (IndexedDB in each browser); no settings, no other app or service needed; reads and writes other apps' files only through the documented contracts in [docs/integrations.md](docs/integrations.md); a `linux/amd64` and `linux/arm64` image and a release archive for any static web server. | The Docker smoke test and the arm64 build in CI; `e2e`: *keeps working offline after the first visit* |
+| 3. Identifiers | App id `cashflow-planner`; every record has a random UUID and a version; backups keep the ids. There is no installation id while the app has no server. | `test/storage.test.ts`: *round-trips all data exactly*, *stores changes and increases the version of changed records*, and the duplicate id case of *refuses %s* |
+| 7. Data import and export | The whole plan as a JSON backup (`format` `cashflow-planner-backup`, `formatVersion` 1, also written as `version`; see [docs/backup-format.md](docs/backup-format.md)), checked completely before anything is replaced; a newer format version is refused. CSV in each language's convention, with a byte order mark; the printed report for reading only. | `test/storage.test.ts` (*backups*: the round trip, every refused case, *writes the format version as formatVersion and version, and reads either*, *leaves the stored data unchanged when a backup is refused*), `test/csv.test.ts`, `test/samples.test.ts`; `e2e`: *exports a backup and restores it after deleting everything* |
+| 8. Finnish and English | Every page, message, CSV heading and the report in both languages; the page's `lang` follows the language. Money and percentages are formatted with the browser's locale data (`Intl.NumberFormat`): `1 234,50 €`, `€1,234.50`. Dates and month names are spelled out by the app, so every browser shows the same text. | `test/i18n.test.ts` (the same keys and placeholders in both languages), `test/money.test.ts` (*formatting*), `test/app.test.tsx`: *switches the language and keeps it*; `e2e`: the accessibility check in `en-GB` and `fi-FI` |
+| 9. Accessibility and user interface | The standard's target is WCAG 2.2 AA, in light and dark; keyboard operation of every page and chart, with a table view of each chart. | `e2e`: *has no accessibility violations* (axe-core with the WCAG 2.0 and 2.1 A and AA rules and the WCAG 2.2 AA rules, on every page, in both themes and languages), *works with the keyboard*; `test/app.test.tsx`: *moves between the periods of a chart with the keyboard* |
+| 10. Security, privacy and tenant isolation | One plan per browser, nothing sent anywhere, no third-party requests; a strict Content-Security-Policy and security headers; backups and CSV files are untrusted input: every field is checked, and CSV cells that a spreadsheet would run as a formula are protected. | `test/storage.test.ts`: *refuses %s*; `test/csv.test.ts`: *protects against spreadsheet formulas*; the CI checks that the build has no inline scripts or styles, and the security headers in the Docker smoke test |
+
+The automated accessibility check is not an audit. Cashflow Planner has not been tested together with another
+application; it exchanges files with Quotation Calculator and Expense Calculator by their documented formats.
 
 ## Development
 

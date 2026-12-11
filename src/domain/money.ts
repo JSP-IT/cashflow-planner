@@ -86,60 +86,83 @@ export function parsePercent(input: string): number | null {
   return bp !== null && bp >= LIMITS.minChange && bp <= LIMITS.maxChange ? bp : null;
 }
 
+// Amounts and percentages for people are formatted with the platform's locale data (Intl.NumberFormat, CLDR), as the
+// JSP-IT interoperability standard asks: "1 234,50 €" in Finnish, "€1,234.50" in English. Grouping, the minus sign and
+// the place of the currency come from the locale, so they can differ slightly between browser versions. Values reach
+// Intl as exact decimal strings ("123450e-2"), never as binary fractions. Values typed into fields and written to CSV
+// files are not locale formatted: they have no grouping and a plain "-" (formatMoneyInput, formatPercentInput).
+
+/** The locale of each language of the app. */
+export const LOCALES: Record<Language, string> = { fi: 'fi-FI', en: 'en-GB' };
+
+const formatters = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(language: Language, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${language} ${JSON.stringify(options)}`;
+  let format = formatters.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALES[language], options);
+    formatters.set(key, format);
+  }
+  return format;
+}
+
+/** An integer divided by 10^exponent as an exact decimal for Intl.NumberFormat: 123450 with 2 is 1234.50. */
+function exact(value: number, exponent: number): Intl.StringNumericLiteral {
+  return `${value}e-${exponent}` as Intl.StringNumericLiteral;
+}
+
 /** "12,5 %" or "12.5%"; with a sign when asked. */
 export function formatPercent(basisPoints: number, language: Language, signed = false): string {
-  const abs = Math.abs(basisPoints);
-  let text = String(Math.floor(abs / 100));
-  const fraction = abs % 100;
-  if (fraction) text += (language === 'fi' ? ',' : '.') + String(fraction).padStart(2, '0').replace(/0$/, '');
-  const sign = basisPoints < 0 ? MINUS : signed && basisPoints > 0 ? '+' : '';
-  return language === 'fi' ? `${sign}${text}${NBSP}%` : `${sign}${text}%`;
+  return numberFormat(language, { style: 'percent', maximumFractionDigits: 2, signDisplay: signed ? 'exceptZero' : 'negative' }).format(
+    exact(basisPoints, 4),
+  );
 }
 
 /** The percentage as typed in an input field: "-12,5" or "-12.5". */
 export function formatPercentInput(basisPoints: number, language: Language): string {
-  return formatPercent(basisPoints, language).replace(NBSP, '').replace('%', '').replace(MINUS, '-');
+  const abs = Math.abs(basisPoints);
+  let text = String(Math.floor(abs / 100));
+  const fraction = abs % 100;
+  if (fraction) text += (language === 'fi' ? ',' : '.') + String(fraction).padStart(2, '0').replace(/0$/, '');
+  return basisPoints < 0 ? `-${text}` : text;
 }
 
-const SYMBOLS: Record<CurrencyCode, string> = { EUR: '€', SEK: 'kr', NOK: 'kr', DKK: 'kr', USD: '$', GBP: '£' };
-
-/** Formats an amount without a currency: "1 234,50" or "1,234.50"; negative amounts with a minus sign. */
+/** Formats an amount without a currency: "1 234,50" or "1,234.50"; without decimals rounded half away from zero. */
 export function formatAmount(cents: number, language: Language, decimals = true): string {
-  const negative = cents < 0;
-  const abs = Math.abs(cents);
-  const wholeNumber = decimals ? Math.floor(abs / 100) : Math.floor((abs + 50) / 100);
-  const whole = String(wholeNumber);
-  const group = language === 'fi' ? NBSP : ',';
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
-  const sign = negative && (decimals ? abs > 0 : wholeNumber > 0) ? MINUS : '';
-  if (!decimals) return `${sign}${grouped}`;
-  const fraction = String(abs % 100).padStart(2, '0');
-  return `${sign}${grouped}${language === 'fi' ? ',' : '.'}${fraction}`;
+  const digits = decimals ? 2 : 0;
+  return numberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'negative' }).format(
+    exact(cents, 2),
+  );
 }
 
-/** Formats an amount with its currency: "1 234,50 €" in Finnish, "€1,234.50" in English, "kr" after the amount. */
+/** Formats an amount with its currency: "1 234,50 €" in Finnish, "€1,234.50" in English. */
 export function formatMoney(cents: number, currency: CurrencyCode, language: Language, decimals = true): string {
-  const amount = formatAmount(cents, language, decimals);
-  const symbol = SYMBOLS[currency];
-  if (language === 'fi' || symbol === 'kr') return `${amount}${NBSP}${symbol}`;
-  if (amount.startsWith(MINUS)) return `${MINUS}${symbol}${amount.slice(1)}`;
-  return `${symbol}${amount}`;
+  const digits = decimals ? 2 : 0;
+  return numberFormat(language, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: 'negative',
+  }).format(exact(cents, 2));
 }
 
 /** The amount as typed in an input field or written to CSV: "1234,50" or "-1234.50", no grouping. */
 export function formatMoneyInput(cents: number, language: Language): string {
-  return formatAmount(cents, language).replace(language === 'fi' ? new RegExp(NBSP, 'g') : /,/g, '').replace(MINUS, '-');
+  const abs = Math.abs(cents);
+  const text = `${Math.floor(abs / 100)}${language === 'fi' ? ',' : '.'}${String(abs % 100).padStart(2, '0')}`;
+  return cents < 0 ? `-${text}` : text;
 }
 
 /** A short amount for chart axes: "12 000", "1,2 M" / "12,000", "1.2M". Rounded to whole units. */
 export function formatAxisAmount(cents: number, language: Language): string {
   const units = Math.round(cents / 100);
-  const abs = Math.abs(units);
-  const sign = units < 0 ? MINUS : '';
-  if (abs >= 1_000_000) {
-    const millions = Math.round(abs / 100_000) / 10;
-    const text = String(millions).replace('.', language === 'fi' ? ',' : '.');
-    return language === 'fi' ? `${sign}${text}${NBSP}M` : `${sign}${text}M`;
+  if (Math.abs(units) >= 1_000_000) {
+    const tenths = Math.sign(units) * Math.round(Math.abs(units) / 100_000);
+    const text = numberFormat(language, { maximumFractionDigits: 1, signDisplay: 'negative' }).format(exact(tenths, 1));
+    return language === 'fi' ? `${text}${NBSP}M` : `${text}M`;
   }
-  return `${sign}${formatAmount(abs * 100, language, false)}`;
+  return formatAmount(units * 100, language, false);
 }
