@@ -1,5 +1,5 @@
-node_modules
-dist
+**/node_modules
+**/dist
 coverage
 release
 docs
@@ -8,6 +8,12 @@ test
 e2e
 test-results
 playwright-report
+server/test
+server/vitest.config.ts
 .git
 .github
 *.log
+.env
+.env.*
+*.db
+*.db-*

@@ -22,6 +22,36 @@ export const en = {
   'status.saved': 'Saved on this device',
   'status.saving': 'Saving…',
   'status.error': 'Saving failed. Export a backup before closing the page.',
+  'status.savedShared': 'Saved on the server',
+  'status.notSaved': 'Not saved',
+
+  'startup.serverFailedTitle': 'The server cannot be reached',
+  'startup.serverFailedText': 'The plan is kept on your organisation’s server, which does not answer right now. Check the network connection and try again.',
+  'startup.retry': 'Try again',
+
+  'nav.suite': 'Suite',
+  'nav.suiteLabel': 'Back to JSP-IT Business Suite',
+
+  'auth.title': 'Sign in',
+  'auth.text': 'Your organisation shares this cash flow plan. Sign in with your organisation account.',
+  'auth.sso': 'Sign in with single sign-on',
+  'auth.ssoNamed': 'Sign in with {name}',
+  'auth.redirecting': 'Signing in…',
+  'auth.signedOut': 'You have signed out.',
+  'auth.signOut': 'Sign out',
+  'auth.user': '{name} ({role})',
+  'auth.role.viewer': 'viewer',
+  'auth.role.editor': 'editor',
+  'auth.role.admin': 'administrator',
+  'access.viewer': 'You can view the plan but not change it. The language, the scenario in use and the periods you choose are kept in this browser.',
+
+  'sync.failed': 'The latest changes have not reached the server yet. They are sent again automatically: keep this page open.',
+  'sync.session': 'Your session has ended. Sign in again to save your changes.',
+  'sync.forbidden': 'You do not have permission to make this change. Reload the plan to see what is stored.',
+  'sync.invalid': 'The server did not accept the change. Reload the plan to see what is stored.',
+  'sync.signIn': 'Sign in',
+  'sync.reload': 'Reload the plan',
+  'sync.conflict': 'Someone else changed the plan at the same time, so your latest change was not saved. The plan now shows their change.',
 
   'common.save': 'Save',
   'common.cancel': 'Cancel',
@@ -357,6 +387,17 @@ export const en = {
   'settings.deleteAllTitle': 'Delete all data',
   'settings.deleteAllText': 'Delete all planned and actual payments, scenarios and categories from this browser? Export a backup first if you may need them.',
   'settings.deletedAll': 'All data deleted.',
+  'settings.dataTextServer':
+    'Your organisation’s plan is stored on its server and shared by everyone who signs in. The language, the scenario in use and the periods you choose are kept in this browser. Anyone can export a backup.',
+  'settings.moveToServer':
+    'To move a plan kept in a browser here, export a backup in that browser and restore it here. Restoring a backup, loading the example company and deleting all data change the plan for everyone.',
+  'settings.adminOnly': 'Only an administrator can restore a backup, load the example company or delete all data.',
+  'settings.restoreTextServer':
+    'Replace the whole shared plan with the backup from {date}: {items} planned payments, {actuals} actual payments, {scenarios} scenarios? This changes the plan for everyone.',
+  'settings.loadSampleTextServer':
+    'Replace the whole shared plan with the example company (a renovation business with scenarios and two months of actuals)? This changes the plan for everyone.',
+  'settings.deleteAllTextServer':
+    'Delete all planned and actual payments, scenarios and categories of the shared plan, for everyone? Export a backup first if you may need them.',
   'settings.integrations': 'Other JSP-IT apps',
   'settings.integrationsText':
     'Import accepted quotations from Quotation Calculator and fixed expenses from Expense Calculator on the Plan page, and export recurring payments for Expense Calculator. The file formats are documented in the project’s docs/integrations.md.',

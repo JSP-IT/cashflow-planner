@@ -1538,7 +1538,145 @@ label.checkbox {
   background: var(--toast-error-bg);
 }
 
+/* Server mode: the person, sign-in and saving problems */
+
+.user-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.user-name {
+  max-width: 14rem;
+  overflow: hidden;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suite-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.notice-success {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+
+.notice-warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
+.notice-error {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+.sync-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  width: calc(100% - 2.5rem);
+  max-width: calc(1180px - 2.5rem);
+  margin: 1rem auto 0;
+  font-weight: 500;
+}
+
+.sync-problem > span {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.button-small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.access-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 1180px;
+  margin: 1rem auto 0;
+  padding: 0 1.25rem;
+  color: var(--muted);
+}
+
+/* A fieldset that only disables its fields: it does not change the layout of the form. */
+fieldset.contents {
+  display: contents;
+}
+
+.sign-in {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 1.5rem;
+}
+
+.sign-in-card {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.sign-in-card .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+  font-weight: 700;
+}
+
+.sign-in-card h1 {
+  margin: 0 0 0.75rem;
+}
+
+.sign-in-card .button {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
 /* Narrow screens */
+
+/* In server mode the header also holds the suite link and the person: the save status keeps only its icon for
+   sighted users, and screen readers still hear its text. */
+@media (max-width: 1560px) {
+  .app-header-server .save-status .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* The person's name gives way to the navigation; the sign-out button stays. */
+@media (max-width: 1360px) {
+  .user-name {
+    display: none;
+  }
+}
 
 @media (max-width: 1000px) {
   .stats {

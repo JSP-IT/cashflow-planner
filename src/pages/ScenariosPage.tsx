@@ -11,12 +11,14 @@ import { balanceStatus, buildForecast } from '../forecast/forecast';
 import { useMoney, useToday } from '../hooks';
 import { useI18n } from '../i18n';
 import { formatDate } from '../i18n/format';
+import { useAccess } from '../session';
 import { useStore, useStoreState } from '../storage/context';
 
 export function ScenariosPage() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { canEdit } = useAccess();
   const toast = useToast();
   const money = useMoney();
   const today = useToday();
@@ -44,11 +46,13 @@ export function ScenariosPage() {
     <div className="page">
       <div className="page-head">
         <h1>{t('scenarios.title')}</h1>
-        <div className="toolbar">
-          <button type="button" className="button button-primary" onClick={create}>
-            <Plus size={16} aria-hidden /> {t('scenarios.new')}
-          </button>
-        </div>
+        {canEdit && (
+          <div className="toolbar">
+            <button type="button" className="button button-primary" onClick={create}>
+              <Plus size={16} aria-hidden /> {t('scenarios.new')}
+            </button>
+          </div>
+        )}
       </div>
       <p className="muted intro">{t('scenarios.intro')}</p>
 
@@ -158,10 +162,12 @@ export function ScenariosPage() {
                     {t('scenarios.use')}
                   </button>
                 )}
-                <button type="button" className="button" aria-label={`${t('common.edit')}: ${s.name}`} onClick={() => setEditing({ scenario: s, isNew: false })}>
-                  <Pencil size={16} aria-hidden /> {t('common.edit')}
-                </button>
-                {s.id !== BASE_SCENARIO_ID && (
+                {canEdit && (
+                  <button type="button" className="button" aria-label={`${t('common.edit')}: ${s.name}`} onClick={() => setEditing({ scenario: s, isNew: false })}>
+                    <Pencil size={16} aria-hidden /> {t('common.edit')}
+                  </button>
+                )}
+                {canEdit && s.id !== BASE_SCENARIO_ID && (
                   <button type="button" className="button button-danger-outline" aria-label={`${t('common.delete')}: ${s.name}`} onClick={() => setDeleting(s)}>
                     <Trash2 size={16} aria-hidden /> {t('common.delete')}
                   </button>

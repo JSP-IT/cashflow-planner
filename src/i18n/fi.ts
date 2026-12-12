@@ -24,6 +24,36 @@ export const fi: Record<MessageKey, string> = {
   'status.saved': 'Tallennettu tälle laitteelle',
   'status.saving': 'Tallennetaan…',
   'status.error': 'Tallennus epäonnistui. Vie varmuuskopio ennen kuin suljet sivun.',
+  'status.savedShared': 'Tallennettu palvelimelle',
+  'status.notSaved': 'Ei tallennettu',
+
+  'startup.serverFailedTitle': 'Palvelimeen ei saada yhteyttä',
+  'startup.serverFailedText': 'Suunnitelma on organisaatiosi palvelimella, joka ei juuri nyt vastaa. Tarkista verkkoyhteys ja yritä uudelleen.',
+  'startup.retry': 'Yritä uudelleen',
+
+  'nav.suite': 'Suite',
+  'nav.suiteLabel': 'Takaisin JSP-IT Business Suite -etusivulle',
+
+  'auth.title': 'Kirjaudu sisään',
+  'auth.text': 'Tämä kassavirtasuunnitelma on organisaatiosi yhteinen. Kirjaudu organisaatiosi tunnuksella.',
+  'auth.sso': 'Kirjaudu kertakirjautumisella',
+  'auth.ssoNamed': 'Kirjaudu: {name}',
+  'auth.redirecting': 'Kirjaudutaan…',
+  'auth.signedOut': 'Olet kirjautunut ulos.',
+  'auth.signOut': 'Kirjaudu ulos',
+  'auth.user': '{name} ({role})',
+  'auth.role.viewer': 'katselija',
+  'auth.role.editor': 'muokkaaja',
+  'auth.role.admin': 'ylläpitäjä',
+  'access.viewer': 'Voit katsella suunnitelmaa mutta et muuttaa sitä. Valitsemasi kieli, käytössä oleva skenaario ja jaksot säilyvät tässä selaimessa.',
+
+  'sync.failed': 'Viimeisimmät muutokset eivät ole vielä päässeet palvelimelle. Ne lähetetään uudelleen automaattisesti: pidä tämä sivu auki.',
+  'sync.session': 'Istuntosi on päättynyt. Kirjaudu uudelleen, jotta muutoksesi tallentuvat.',
+  'sync.forbidden': 'Sinulla ei ole oikeutta tähän muutokseen. Lataa suunnitelma uudelleen nähdäksesi, mitä on tallennettu.',
+  'sync.invalid': 'Palvelin ei hyväksynyt muutosta. Lataa suunnitelma uudelleen nähdäksesi, mitä on tallennettu.',
+  'sync.signIn': 'Kirjaudu',
+  'sync.reload': 'Lataa suunnitelma uudelleen',
+  'sync.conflict': 'Joku muu muutti suunnitelmaa samaan aikaan, joten viimeisin muutoksesi jäi tallentamatta. Suunnitelmassa näkyy nyt hänen muutoksensa.',
 
   'common.save': 'Tallenna',
   'common.cancel': 'Peruuta',
@@ -361,6 +391,17 @@ export const fi: Record<MessageKey, string> = {
   'settings.deleteAllTitle': 'Poista kaikki tiedot',
   'settings.deleteAllText': 'Poistetaanko tästä selaimesta kaikki suunnitellut ja toteutuneet maksut, skenaariot ja kategoriat? Vie ensin varmuuskopio, jos saatat tarvita niitä.',
   'settings.deletedAll': 'Kaikki tiedot poistettu.',
+  'settings.dataTextServer':
+    'Organisaatiosi suunnitelma on tallennettu sen palvelimelle, ja se on yhteinen kaikille sisään kirjautuville. Valitsemasi kieli, käytössä oleva skenaario ja jaksot säilyvät tässä selaimessa. Kuka tahansa voi viedä varmuuskopion.',
+  'settings.moveToServer':
+    'Siirrä selaimessa oleva suunnitelma tänne viemällä siitä varmuuskopio ja palauttamalla se täällä. Varmuuskopion palautus, esimerkkiyrityksen lataus ja kaikkien tietojen poisto muuttavat suunnitelmaa kaikille.',
+  'settings.adminOnly': 'Vain ylläpitäjä voi palauttaa varmuuskopion, ladata esimerkkiyrityksen tai poistaa kaikki tiedot.',
+  'settings.restoreTextServer':
+    'Korvataanko koko yhteinen suunnitelma {date} tehdyllä varmuuskopiolla: {items} suunniteltua maksua, {actuals} toteutunutta maksua, {scenarios} skenaariota? Muutos koskee kaikkia.',
+  'settings.loadSampleTextServer':
+    'Korvataanko koko yhteinen suunnitelma esimerkkiyrityksellä (remonttiyritys, jolla on skenaarioita ja kahden kuukauden toteuma)? Muutos koskee kaikkia.',
+  'settings.deleteAllTextServer':
+    'Poistetaanko yhteisestä suunnitelmasta kaikki suunnitellut ja toteutuneet maksut, skenaariot ja kategoriat kaikilta? Vie ensin varmuuskopio, jos saatat tarvita niitä.',
   'settings.integrations': 'Muut JSP-IT-sovellukset',
   'settings.integrationsText':
     'Suunnitelma-sivulla voit tuoda hyväksytyt tarjoukset Tarjouslaskurista ja kiinteät kulut Kululaskurista sekä viedä toistuvat menot Kululaskuriin. Tiedostomuodot on kuvattu projektin tiedostossa docs/integrations.md.',

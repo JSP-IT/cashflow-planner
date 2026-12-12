@@ -78,7 +78,7 @@ jobs:
             --label org.opencontainers.image.revision="${GITHUB_SHA}" \
             --label org.opencontainers.image.licenses=MIT \
             --label org.opencontainers.image.title="Cashflow Planner" \
-            --label org.opencontainers.image.description="Cash flow planning for small businesses in the browser: forecasts, scenarios and actuals, with the data on your device" \
+            --label org.opencontainers.image.description="Cash flow planning for small businesses: forecasts, scenarios and actuals, in the browser on your device, or shared on a server with single sign-on" \
             --tag "$image:$version" --tag "$image:${version%.*}" \
             --push .
           docker logout ghcr.io

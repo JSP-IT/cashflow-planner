@@ -1,19 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   ChartLine,
   CircleAlert,
   Cloud,
   CloudOff,
+  Eye,
   FileText,
   GitBranch,
   LayoutDashboard,
   ListChecks,
   LoaderCircle,
+  LogOut,
   ReceiptText,
   Settings as SettingsIcon,
 } from 'lucide-react';
-import { ToastProvider } from './components/Toasts';
+import { ToastProvider, useToast } from './components/Toasts';
 import { localIsoDate } from './domain/dates';
 import { LANGUAGES, type Language } from './domain/types';
 import { TodayContext } from './hooks';
@@ -25,24 +28,98 @@ import { PlanPage } from './pages/PlanPage';
 import { ReportPage } from './pages/ReportPage';
 import { ScenariosPage } from './pages/ScenariosPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SignInPage } from './pages/SignInPage';
 import { href, useRoute, type Page } from './router';
+import {
+  AccessProvider,
+  LOCAL_ACCESS,
+  authStatus,
+  browser,
+  detectServerMode,
+  serverAccess,
+  signInUrl,
+  signOut,
+  useAccess,
+  type Access,
+  type AuthStatus,
+  type ServerConfig,
+} from './session';
 import { StoreProvider, useStore, useStoreState } from './storage/context';
+import { RemoteDatabase, RemoteError } from './storage/remote';
 import { AppStore } from './storage/store';
 
 function SaveStatus() {
   const { t } = useI18n();
+  const { mode } = useAccess();
   const { status } = useStoreState();
   if (status === 'error')
     return (
-      <span className="save-status error" role="alert">
-        <CloudOff size={16} aria-hidden /> {t('status.error')}
+      <span className="save-status error" role={mode === 'local' ? 'alert' : undefined}>
+        {/* In server mode the problem is explained below the header. */}
+        <CloudOff size={16} aria-hidden /> {mode === 'local' ? t('status.error') : <span className="label">{t('status.notSaved')}</span>}
       </span>
     );
+  const label = status === 'saving' ? t('status.saving') : mode === 'server' ? t('status.savedShared') : t('status.saved');
   return (
-    <span className="save-status" aria-live="polite">
+    // The label is hidden visually where the header is crowded; the title then shows it on hover.
+    <span className="save-status" aria-live="polite" title={label}>
       {status === 'saving' ? <LoaderCircle size={16} className="spin" aria-hidden /> : <Cloud size={16} aria-hidden />}
-      <span className="label">{status === 'saving' ? t('status.saving') : t('status.saved')}</span>
+      <span className="label">{label}</span>
     </span>
+  );
+}
+
+/** Server mode: the signed-in person, a link back to the suite and signing out. */
+function UserTools() {
+  const { t } = useI18n();
+  const { user, suiteUrl } = useAccess();
+  const store = useStore();
+  if (!user) return null;
+  const out = async () => {
+    await store.flush();
+    const logoutUrl = await signOut();
+    // A single sign-on session also ends at the provider, which then returns to the app's start page.
+    browser.assign(logoutUrl ?? '/');
+  };
+  return (
+    <div className="user-tools">
+      {suiteUrl && (
+        <a className="suite-link" href={suiteUrl} aria-label={t('nav.suiteLabel')} title={t('nav.suiteLabel')}>
+          <ArrowLeft size={16} aria-hidden /> <span className="label">{t('nav.suite')}</span>
+        </a>
+      )}
+      <span className="user-name" title={user.email}>
+        {t('auth.user', { name: user.name, role: t(`auth.role.${user.role}`) })}
+      </span>
+      <button type="button" className="icon-button" onClick={() => void out()} aria-label={t('auth.signOut')} title={t('auth.signOut')}>
+        <LogOut size={18} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Server mode: why the last change was not saved, with what the person can do about it. */
+function SyncProblem() {
+  const { t } = useI18n();
+  const store = useStore();
+  const { status, problem } = useStoreState();
+  const { mode } = useAccess();
+  if (mode !== 'server' || status !== 'error' || !problem) return null;
+  return (
+    <div className="sync-problem notice notice-error" role="alert">
+      <CircleAlert size={18} aria-hidden />
+      <span>{t(`sync.${problem}`)}</span>
+      {problem === 'session' && (
+        <a className="button button-small" href={signInUrl()}>
+          {t('sync.signIn')}
+        </a>
+      )}
+      {(problem === 'forbidden' || problem === 'invalid') && (
+        <button type="button" className="button button-small" onClick={() => void store.reload().catch(() => undefined)}>
+          {t('sync.reload')}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -59,8 +136,9 @@ const LINKS = [
 function Header({ page }: { page: Page }) {
   const { t, language } = useI18n();
   const store = useStore();
+  const { mode } = useAccess();
   return (
-    <header className="app-header">
+    <header className={mode === 'server' ? 'app-header app-header-server' : 'app-header'}>
       <a className="brand" href={href('overview')}>
         <span className="brand-mark" aria-hidden>
           <ArrowLeftRight size={18} />
@@ -76,6 +154,7 @@ function Header({ page }: { page: Page }) {
       </nav>
       <div className="header-tools">
         <SaveStatus />
+        <UserTools />
         <label className="visually-hidden" htmlFor="app-language">
           {t('common.language')}
         </label>
@@ -95,6 +174,24 @@ function Shell() {
   const page = useRoute();
   const { t, language } = useI18n();
   const store = useStore();
+  const notify = useToast();
+  const access = useAccess();
+  const { conflicts } = useStoreState();
+  const seenConflicts = useRef(conflicts);
+
+  // Server mode: a change made on an older plan was dropped and the plan loaded again.
+  useEffect(() => {
+    if (conflicts > seenConflicts.current) notify(t('sync.conflict'), 'error');
+    seenConflicts.current = conflicts;
+  }, [conflicts, notify, t]);
+
+  // Server mode: other people's changes are loaded when the window is shown again.
+  useEffect(() => {
+    if (!store.shared) return;
+    const onVisibility = () => document.visibilityState === 'visible' && void store.refresh();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [store]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -123,6 +220,12 @@ function Shell() {
         {t('app.skip')}
       </a>
       <Header page={page} />
+      <SyncProblem />
+      {access.mode === 'server' && !access.canEdit && (
+        <p className="access-note">
+          <Eye size={16} aria-hidden /> {t('access.viewer')}
+        </p>
+      )}
       <main id="main" tabIndex={-1}>
         {page === 'overview' && <OverviewPage />}
         {page === 'plan' && <PlanPage />}
@@ -150,32 +253,70 @@ function Localized({ children }: { children: ReactNode }) {
 }
 
 const openDefault = (language: Language) => AppStore.open(language);
+const connectDefault = (language: Language) => AppStore.open(language, new RemoteDatabase(language));
+
+type Phase =
+  | { kind: 'loading' }
+  | { kind: 'failed'; server: boolean }
+  | { kind: 'signIn'; status: AuthStatus }
+  | { kind: 'ready'; store: AppStore; access: Access };
 
 interface AppProps {
-  /** Opens the browser database; the tests give an in-memory one. */
+  /** Opens the browser database (local mode); the tests give an in-memory one. */
   open?: (language: Language) => Promise<AppStore>;
+  /** Loads the shared plan from the server (server mode). */
+  connect?: (language: Language) => Promise<AppStore>;
+  /** Asks the server for its mode; null means local mode. */
+  detect?: () => Promise<ServerConfig | null>;
   /** Today's date; the tests and screenshots fix it. */
   today?: string;
 }
 
-type Phase = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; store: AppStore };
-
-/** Opens the plan saved in this browser, or starts a new one, and shows the application. */
-export function App({ open = openDefault, today }: AppProps) {
+/**
+ * Finds out the mode, then opens the plan saved in this browser or starts a new one (local mode), or signs in and
+ * loads the organisation's plan from the server (server mode), and shows the application.
+ */
+export function App({ open = openDefault, connect = connectDefault, detect = detectServerMode, today }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   const [language] = useState(browserLanguage);
   const [date, setDate] = useState(() => today ?? localIsoDate());
 
   useEffect(() => {
     let cancelled = false;
-    open(language).then(
-      (store) => !cancelled && setPhase({ kind: 'ready', store }),
-      () => !cancelled && setPhase({ kind: 'failed' }),
-    );
+    const show = (p: Phase) => !cancelled && setPhase(p);
+    void (async () => {
+      let server: ServerConfig | null;
+      try {
+        server = await detect();
+      } catch {
+        // This browser has used the server, which cannot be reached now.
+        return show({ kind: 'failed', server: true });
+      }
+      if (!server) {
+        open(language).then(
+          (store) => show({ kind: 'ready', store, access: LOCAL_ACCESS }),
+          () => show({ kind: 'failed', server: false }),
+        );
+        return;
+      }
+      try {
+        const status = await authStatus();
+        if (!status.user) return show({ kind: 'signIn', status });
+        show({ kind: 'ready', store: await connect(language), access: serverAccess(status) });
+      } catch (e) {
+        // The session may have ended between the two requests.
+        if (e instanceof RemoteError && e.status === 401) {
+          const status = await authStatus().catch(() => null);
+          if (status && !status.user) return show({ kind: 'signIn', status });
+        }
+        show({ kind: 'failed', server: true });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [open, language]);
+  }, [open, connect, detect, language, attempt]);
 
   // A page left open overnight moves on to the new day.
   useEffect(() => {
@@ -189,9 +330,27 @@ export function App({ open = openDefault, today }: AppProps) {
     return (
       <div className="startup">
         <CircleAlert size={32} aria-hidden />
-        <h1>{t('startup.failedTitle')}</h1>
-        <p>{t('startup.failedText')}</p>
+        <h1>{phase.server ? t('startup.serverFailedTitle') : t('startup.failedTitle')}</h1>
+        <p>{phase.server ? t('startup.serverFailedText') : t('startup.failedText')}</p>
+        {phase.server && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setPhase({ kind: 'loading' });
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {t('startup.retry')}
+          </button>
+        )}
       </div>
+    );
+  if (phase.kind === 'signIn')
+    return (
+      <I18nProvider language={language}>
+        <SignInPage status={phase.status} />
+      </I18nProvider>
     );
   if (phase.kind === 'loading')
     return (
@@ -202,13 +361,15 @@ export function App({ open = openDefault, today }: AppProps) {
     );
   return (
     <TodayContext.Provider value={date}>
-      <StoreProvider store={phase.store}>
-        <Localized>
-          <ToastProvider>
-            <Shell />
-          </ToastProvider>
-        </Localized>
-      </StoreProvider>
+      <AccessProvider value={phase.access}>
+        <StoreProvider store={phase.store}>
+          <Localized>
+            <ToastProvider>
+              <Shell />
+            </ToastProvider>
+          </Localized>
+        </StoreProvider>
+      </AccessProvider>
     </TodayContext.Provider>
   );
 }

@@ -1,8 +1,31 @@
 // Defaults for a new plan and factories for new records.
 
-import { startOfMonth } from './dates';
-import { newId, nowIso } from './ids';
-import { BASE_SCENARIO_ID, type AppData, type Category, type Direction, type Language, type PlannedItem, type Recurrence, type Scenario, type Settings } from './types';
+import { startOfMonth } from './dates.ts';
+import { newId, nowIso } from './ids.ts';
+import {
+  BASE_SCENARIO_ID,
+  type AppData,
+  type Category,
+  type Direction,
+  type Language,
+  type PersonalSettings,
+  type PlannedItem,
+  type Recurrence,
+  type Scenario,
+  type Settings,
+  type SharedSettings,
+} from './types.ts';
+
+/** The organisation's part of the settings, without the personal ones (server mode). */
+export function sharedSettings(settings: Settings): SharedSettings {
+  const { language: _language, activeScenarioId: _scenario, granularity: _granularity, ...shared } = settings;
+  return shared;
+}
+
+/** The personal part of the settings (server mode). */
+export function personalSettings(settings: Settings): PersonalSettings {
+  return { language: settings.language, activeScenarioId: settings.activeScenarioId, granularity: settings.granularity };
+}
 
 const CATEGORY_NAMES: Record<Language, Record<string, [string, Direction]>> = {
   en: {

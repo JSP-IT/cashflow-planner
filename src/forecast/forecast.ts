@@ -1,10 +1,10 @@
 // The cash flow forecast. Pure functions of the plan: no user interface, storage or clock, so the same plan always
 // gives the same forecast, and every rule can be tested on its own. The rules are documented in docs/calculations.md.
 
-import { addDays, addMonths, endOfMonth, endOfWeek, isoWeek, maxDate, minDate, startOfMonth, ymd } from '../domain/dates';
-import { applyChange } from '../domain/money';
-import type { Actual, Direction, Granularity, PlannedItem, Scenario, Settings } from '../domain/types';
-import { occurrences } from './recurrence';
+import { addDays, addMonths, endOfMonth, endOfWeek, isoWeek, maxDate, minDate, startOfMonth, ymd } from '../domain/dates.ts';
+import { applyChange } from '../domain/money.ts';
+import type { Actual, Direction, Granularity, PlannedItem, Scenario, Settings } from '../domain/types.ts';
+import { occurrences } from './recurrence.ts';
 
 export type ForecastSettings = Pick<Settings, 'openingBalance' | 'openingDate' | 'horizonMonths' | 'minimumBalance' | 'actualsThrough'>;
 

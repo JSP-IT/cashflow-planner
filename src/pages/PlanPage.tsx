@@ -15,6 +15,7 @@ import { formatDate } from '../i18n/format';
 import { exportItemsCsv } from '../io/csv';
 import { exportExpenseCalculatorCsv } from '../io/expense-calculator';
 import { download } from '../io/files';
+import { useAccess } from '../session';
 import { useStore, useStoreState } from '../storage/context';
 
 type Dialog =
@@ -29,6 +30,7 @@ export function PlanPage() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { canEdit } = useAccess();
   const toast = useToast();
   const money = useMoney();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -58,20 +60,24 @@ export function PlanPage() {
     <div className="page">
       <div className="page-head">
         <h1>{t('plan.title')}</h1>
-        <div className="toolbar">
-          <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'item', item: null, direction: 'in' })}>
-            <Plus size={16} aria-hidden /> {t('plan.addIncome')}
-          </button>
-          <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'item', item: null, direction: 'out' })}>
-            <Plus size={16} aria-hidden /> {t('plan.addPayment')}
-          </button>
-        </div>
+        {canEdit && (
+          <div className="toolbar">
+            <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'item', item: null, direction: 'in' })}>
+              <Plus size={16} aria-hidden /> {t('plan.addIncome')}
+            </button>
+            <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'item', item: null, direction: 'out' })}>
+              <Plus size={16} aria-hidden /> {t('plan.addPayment')}
+            </button>
+          </div>
+        )}
       </div>
       <p className="muted intro">{t('plan.intro')}</p>
       <div className="toolbar secondary" role="group" aria-label={t('plan.importMenu')}>
-        <button type="button" className="button" onClick={() => setDialog({ kind: 'csv' })}>
-          <FileInput size={16} aria-hidden /> {t('common.importCsv')}
-        </button>
+        {canEdit && (
+          <button type="button" className="button" onClick={() => setDialog({ kind: 'csv' })}>
+            <FileInput size={16} aria-hidden /> {t('common.importCsv')}
+          </button>
+        )}
         <button
           type="button"
           className="button"
@@ -80,12 +86,16 @@ export function PlanPage() {
         >
           <Download size={16} aria-hidden /> {t('common.exportCsv')}
         </button>
-        <button type="button" className="button" onClick={() => setDialog({ kind: 'quotation' })}>
-          <FileInput size={16} aria-hidden /> {t('plan.fromQuotation')}
-        </button>
-        <button type="button" className="button" onClick={() => setDialog({ kind: 'expense' })}>
-          <FileInput size={16} aria-hidden /> {t('plan.fromExpense')}
-        </button>
+        {canEdit && (
+          <>
+            <button type="button" className="button" onClick={() => setDialog({ kind: 'quotation' })}>
+              <FileInput size={16} aria-hidden /> {t('plan.fromQuotation')}
+            </button>
+            <button type="button" className="button" onClick={() => setDialog({ kind: 'expense' })}>
+              <FileInput size={16} aria-hidden /> {t('plan.fromExpense')}
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="button"
@@ -149,9 +159,11 @@ export function PlanPage() {
                 <th scope="col">{t('plan.next')}</th>
                 <th scope="col">{t('common.category')}</th>
                 {data.scenarios.length > 1 && <th scope="col">{t('common.scenario')}</th>}
-                <th scope="col">
-                  <span className="visually-hidden">{t('common.actions')}</span>
-                </th>
+                {canEdit && (
+                  <th scope="col">
+                    <span className="visually-hidden">{t('common.actions')}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -169,17 +181,19 @@ export function PlanPage() {
                   <td data-label={t('plan.next')}>{next ? formatDate(next, language) : <span className="muted">{t('plan.noNext')}</span>}</td>
                   <td data-label={t('common.category')}>{categoryName(item.categoryId)}</td>
                   {data.scenarios.length > 1 && <td data-label={t('common.scenario')}>{scenarioName(item.scenarioId)}</td>}
-                  <td className="actions">
-                    <button type="button" className="icon-button" aria-label={`${t('common.edit')}: ${item.name}`} onClick={() => setDialog({ kind: 'item', item })}>
-                      <Pencil size={16} aria-hidden />
-                    </button>
-                    <button type="button" className="icon-button" aria-label={`${t('common.duplicate')}: ${item.name}`} onClick={() => setDialog({ kind: 'item', item: null, template: item })}>
-                      <Copy size={16} aria-hidden />
-                    </button>
-                    <button type="button" className="icon-button danger" aria-label={`${t('common.delete')}: ${item.name}`} onClick={() => setDialog({ kind: 'delete', item })}>
-                      <Trash2 size={16} aria-hidden />
-                    </button>
-                  </td>
+                  {canEdit && (
+                    <td className="actions">
+                      <button type="button" className="icon-button" aria-label={`${t('common.edit')}: ${item.name}`} onClick={() => setDialog({ kind: 'item', item })}>
+                        <Pencil size={16} aria-hidden />
+                      </button>
+                      <button type="button" className="icon-button" aria-label={`${t('common.duplicate')}: ${item.name}`} onClick={() => setDialog({ kind: 'item', item: null, template: item })}>
+                        <Copy size={16} aria-hidden />
+                      </button>
+                      <button type="button" className="icon-button danger" aria-label={`${t('common.delete')}: ${item.name}`} onClick={() => setDialog({ kind: 'delete', item })}>
+                        <Trash2 size={16} aria-hidden />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

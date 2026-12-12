@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    // The server shares the data model, the forecast and the backup validation with the web client (../src/domain,
+    // ../src/forecast, ../src/io), so the output keeps the repository layout: dist/server/src/index.js and
+    // dist/src/io/backup.js.
+    "rootDir": "..",
+    "sourceMap": true
+  },
+  "include": ["src"]
+}

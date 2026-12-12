@@ -9,8 +9,8 @@
 //   a scheduled Saturday or Sunday to the Friday before or the Monday after, afterwards; it never adds or removes a
 //   payment, and a moved payment may fall just outside the end date or the forecast.
 
-import { addDays, addMonths, isoWeekday, monthsBetween, toDay, fromDay, ymd } from '../domain/dates';
-import type { Recurrence, WeekendRule } from '../domain/types';
+import { addDays, addMonths, isoWeekday, monthsBetween, toDay, fromDay, ymd } from '../domain/dates.ts';
+import type { Recurrence, WeekendRule } from '../domain/types.ts';
 
 /** Moves a Saturday or Sunday by the weekend rule. */
 export function adjustForWeekend(iso: string, rule: WeekendRule): string {

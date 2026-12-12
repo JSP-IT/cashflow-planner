@@ -8,6 +8,12 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    files: ['server/**/*.ts'],
+    languageOptions: { globals: globals.node },
+    // Names and return addresses are checked for control characters on purpose.
+    rules: { 'no-control-regex': 'off' },
+  },
+  {
     files: ['scripts/**/*.mjs', 'vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts'],
     // The screenshot script and the browser tests also run functions inside the browser page.
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

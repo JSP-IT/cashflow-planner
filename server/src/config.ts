@@ -1,0 +1,149 @@
+// Settings from the environment. Without OIDC_ISSUER the app runs in local mode: the server only serves the web
+// client, which keeps its plan in the browser. With OIDC_ISSUER it runs in server mode: people sign in through single
+// sign-on and the organisation's cash flow plan is stored on the server and shared.
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export interface Config {
+  host: string;
+  port: number;
+  /** The SQLite database of server mode. Not opened in local mode. */
+  databasePath: string;
+  /** Directory with the built web client, or null to serve the API only. */
+  clientDir: string | null;
+  /** Mark cookies Secure. Turn on whenever the app is served over HTTPS. */
+  cookieSecure: boolean;
+  /** Session lifetime without activity, in minutes. */
+  sessionIdleMinutes: number;
+  /** Maximum session lifetime, in hours. */
+  sessionMaxHours: number;
+  logLevel: string;
+  /** The app's public base URL without a trailing slash, e.g. https://cashflow.example.com. Required with OIDC. */
+  publicUrl: string | null;
+  /** Single sign-on (OpenID Connect); null when OIDC_ISSUER is not set, which means local mode. */
+  oidc: OidcConfig | null;
+  /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
+  suiteUrl: string | null;
+}
+
+export interface OidcConfig {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  /** Name on the sign-in button; null gives a generic translated text. */
+  providerName: string | null;
+  /** publicUrl + /auth/oidc/callback */
+  redirectUri: string;
+  /** publicUrl + / */
+  postLogoutRedirectUri: string;
+}
+
+/** The app's id: its repository name. The client id at the provider when OIDC_CLIENT_ID is not set. */
+export const APP_ID = 'cashflow-planner';
+export const APP_NAME = 'Cashflow Planner';
+
+/**
+ * The app's version, from the server's package.json: the nearest one above this module, both when it runs from the
+ * sources (server/src) and when compiled (server/dist/server/src).
+ */
+export const APP_VERSION: string = (() => {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 6; i++) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string; version?: string };
+      if (pkg.name === `@${APP_ID}/server` && pkg.version) return pkg.version;
+    } catch {
+      // No package.json here: look one level up.
+    }
+    dir = dirname(dir);
+  }
+  return '0.0.0';
+})();
+
+function bool(value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined || value === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+}
+
+function int(name: string, value: string | undefined, fallback: number, min: number, max: number, errors: string[]): number {
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    errors.push(`${name} must be a whole number between ${min} and ${max}`);
+    return fallback;
+  }
+  return n;
+}
+
+/** An http(s) URL without a trailing slash, or null when empty. */
+function baseUrl(name: string, value: string | undefined, errors: string[]): string | null {
+  const v = value?.trim().replace(/\/+$/, '');
+  if (!v) return null;
+  let url: URL;
+  try {
+    url = new URL(v);
+  } catch {
+    errors.push(`${name} must be an absolute http:// or https:// URL`);
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') errors.push(`${name} must start with https:// or http://`);
+  else if (url.search || url.hash || url.username || url.password) errors.push(`${name} must not have a query, fragment or user name`);
+  return v;
+}
+
+/** A secret from NAME, or from the file named by NAME_FILE. */
+function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string {
+  const direct = env[name]?.trim();
+  if (direct) return direct;
+  const file = env[`${name}_FILE`]?.trim();
+  if (!file) return '';
+  try {
+    return readFileSync(file, 'utf8').trim();
+  } catch {
+    errors.push(`${name}_FILE: cannot read ${file}`);
+    return '';
+  }
+}
+
+/** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
+function loadSso(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'publicUrl' | 'oidc' | 'suiteUrl'> {
+  const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
+  const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
+  const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
+  if (!issuer) return { publicUrl, oidc: null, suiteUrl };
+  const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
+  if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
+  if (!clientSecret) errors.push('OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE) is required with OIDC_ISSUER');
+  return {
+    publicUrl,
+    suiteUrl,
+    oidc: {
+      issuer,
+      clientId: env.OIDC_CLIENT_ID?.trim() || APP_ID,
+      clientSecret,
+      providerName: env.OIDC_PROVIDER_NAME?.trim() || null,
+      redirectUri: `${publicUrl ?? ''}/auth/oidc/callback`,
+      postLogoutRedirectUri: `${publicUrl ?? ''}/`,
+    },
+  };
+}
+
+/** Reads the settings. Throws with every problem listed when they are invalid, so the server refuses to start. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const production = env.NODE_ENV === 'production';
+  const errors: string[] = [];
+  const config: Config = {
+    host: env.HOST?.trim() || (production ? '0.0.0.0' : '127.0.0.1'),
+    port: int('PORT', env.PORT, 8080, 1, 65535, errors),
+    databasePath: resolve(env.DATABASE_PATH?.trim() || `/data/${APP_ID}.db`),
+    clientDir: env.CLIENT_DIR === '' ? null : resolve(env.CLIENT_DIR ?? '../dist'),
+    cookieSecure: bool(env.COOKIE_SECURE, production),
+    sessionIdleMinutes: int('SESSION_IDLE_MINUTES', env.SESSION_IDLE_MINUTES, 480, 5, 60 * 24 * 30, errors),
+    sessionMaxHours: int('SESSION_MAX_HOURS', env.SESSION_MAX_HOURS, 24 * 7, 1, 24 * 90, errors),
+    logLevel: env.LOG_LEVEL?.trim() || (production ? 'info' : 'debug'),
+    ...loadSso(env, errors),
+  };
+  if (errors.length) throw new Error(`Invalid configuration: ${errors.join('; ')}`);
+  return config;
+}

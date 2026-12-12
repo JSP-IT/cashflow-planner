@@ -7,7 +7,7 @@
 // Multiplications and divisions go through BigInt, so they are exact for any amount the limits allow. Sums stay plain
 // numbers: the limits in types.ts keep every total far below Number.MAX_SAFE_INTEGER.
 
-import { LIMITS, type CurrencyCode, type Language } from './types';
+import { LIMITS, type CurrencyCode, type Language } from './types.ts';
 
 export const NBSP = String.fromCharCode(0xa0);
 export const MINUS = String.fromCharCode(0x2212);

@@ -1,17 +1,41 @@
 // The application state and its persistence. A change updates the state at once and is written to storage right
 // after, in one transaction per change, in the order the changes were made. Every changed record gets a new version.
+//
+// In server mode the storage is the app's server (remote.ts). A change that cannot reach the server is tried again,
+// in order, until it gets through; a change that someone else's change has made stale is dropped, and the plan is
+// loaded again from the server.
 
 import { BASE_SCENARIO_ID, LIMITS, type RecordMeta, type Actual, type AppData, type Category, type Language, type PlannedItem, type Scenario, type Settings } from '../domain/types';
 import { initialData, touched } from '../domain/defaults';
 import { localIsoDate } from '../domain/dates';
 import { nowIso } from '../domain/ids';
 import { Database, type Change, type DataStorage } from './db';
+import { ConflictError, RemoteError } from './remote';
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
+
+/**
+ * Why the last save failed: the storage or the server could not be reached (`failed`, tried again automatically in
+ * server mode), the session has ended, the role does not allow the change, or the server refused the data.
+ */
+export type SaveProblem = 'failed' | 'session' | 'forbidden' | 'invalid';
 
 export interface StoreState {
   data: AppData;
   status: SaveStatus;
+  problem: SaveProblem | null;
+  /** How many times a change was dropped because someone else had changed the plan (server mode). */
+  conflicts: number;
+}
+
+/** A failed write of server mode is tried again after this many milliseconds, if trying again can help. */
+export const RETRY_DELAY = 5000;
+
+function problemOf(error: unknown): SaveProblem {
+  if (!(error instanceof RemoteError) || error.retryable) return 'failed';
+  if (error.status === 401) return 'session';
+  if (error.status === 403) return 'forbidden';
+  return 'invalid';
 }
 
 /** A change that would exceed a limit of the data model. */
@@ -31,14 +55,19 @@ function upsert<T extends RecordMeta>(list: T[], record: T, now: string): { list
 export class AppStore {
   private state: StoreState;
   private readonly listeners = new Set<() => void>();
-  private writing: Promise<void> = Promise.resolve();
-  private pending = 0;
+  /** Changes not yet stored, in order. */
+  private queue: Change[] = [];
+  private running = false;
+  /** A write failed in a way that trying again cannot fix: the status stays "error" until the plan is reloaded. */
+  private failed = false;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private idle: (() => void)[] = [];
 
   constructor(
     private readonly db: DataStorage,
     data: AppData,
   ) {
-    this.state = { data, status: 'saved' };
+    this.state = { data, status: 'saved', problem: null, conflicts: 0 };
   }
 
   /** Opens the database and loads the saved data, or starts an empty plan in the given language. */
@@ -51,9 +80,11 @@ export class AppStore {
     return new AppStore(database, data);
   }
 
+  /** True when other people share the plan (server mode). */
   get shared(): boolean {
     return this.db.shared;
   }
+
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -66,35 +97,105 @@ export class AppStore {
     return this.state.data;
   }
 
-  private set(data: AppData, status = this.state.status): void {
-    this.state = { data, status };
+  private update(change: Partial<StoreState>): void {
+    this.state = { ...this.state, ...change };
     for (const l of this.listeners) l();
   }
 
+  private set(data: AppData, status = this.state.status): void {
+    this.update({ data, status });
+  }
+
   private setStatus(status: SaveStatus): void {
-    if (status !== this.state.status) this.set(this.state.data, status);
+    if (status !== this.state.status) this.update({ status });
   }
 
   private commit(data: AppData, change: Change): void {
-    this.set(data, 'saving');
-    this.pending++;
-    this.writing = this.writing
-      .then(() => this.db.apply(change))
-      .then(
-        () => {
-          this.pending--;
-          if (this.pending === 0 && this.state.status !== 'error') this.setStatus('saved');
-        },
-        () => {
-          this.pending--;
-          this.setStatus('error');
-        },
-      );
+    this.set(data, this.state.status === 'error' ? 'error' : 'saving');
+    this.queue.push(change);
+    void this.run();
   }
 
-  /** Resolves when every change made so far is stored (or has failed). */
+  /** Writes the queued changes one at a time, in order. */
+  private async run(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    clearTimeout(this.retryTimer);
+    while (this.queue.length > 0) {
+      try {
+        await this.db.apply(this.queue[0]!);
+        this.queue.shift();
+      } catch (e) {
+        if (e instanceof ConflictError) {
+          // Someone else has changed the plan: this change and the ones after it were made on an older plan.
+          this.queue = [];
+          await this.resync();
+          continue;
+        }
+        const problem = problemOf(e);
+        if (this.db.shared && e instanceof RemoteError && e.retryable) {
+          // Not stored yet: tried again later, before anything after it.
+          this.update({ status: 'error', problem });
+          this.retryTimer = setTimeout(() => void this.run(), RETRY_DELAY);
+          break;
+        }
+        this.queue.shift();
+        this.failed = true;
+        this.update({ status: 'error', problem });
+      }
+    }
+    if (this.queue.length === 0 && !this.failed) this.update({ status: 'saved', problem: null });
+    this.running = false;
+    for (const resolve of this.idle.splice(0)) resolve();
+  }
+
+  /** Loads the plan again after a conflict, and counts the conflict for the interface to tell. */
+  private async resync(): Promise<void> {
+    try {
+      const data = await this.db.load();
+      if (data) this.update({ data, conflicts: this.state.conflicts + 1 });
+    } catch (e) {
+      this.failed = true;
+      this.update({ status: 'error', problem: problemOf(e), conflicts: this.state.conflicts + 1 });
+    }
+  }
+
+  /**
+   * Resolves when every change made so far is stored, or when storing failed (the status then says so). A change that
+   * is waiting to be tried again is tried at once.
+   */
   flush(): Promise<void> {
-    return this.writing;
+    if (!this.running && this.queue.length > 0) void this.run();
+    if (!this.running) return Promise.resolve();
+    return new Promise((resolve) => this.idle.push(resolve));
+  }
+
+  /**
+   * Loads other people's changes (server mode). Nothing is replaced while a change of this browser is waiting to be
+   * stored or could not be stored.
+   */
+  async refresh(): Promise<void> {
+    if (!this.db.shared) return;
+    await this.flush();
+    if (this.queue.length > 0 || this.state.status !== 'saved') return;
+    let data: AppData | null;
+    try {
+      data = await this.db.load();
+    } catch (e) {
+      if (problemOf(e) === 'session') this.update({ status: 'error', problem: 'session' });
+      return;
+    }
+    if (data && this.queue.length === 0 && !this.running && this.state.status === 'saved') this.set(data);
+  }
+
+  /** Discards changes that could not be stored and loads the stored plan again. */
+  async reload(): Promise<void> {
+    clearTimeout(this.retryTimer);
+    this.queue = [];
+    await this.flush();
+    const data = await this.db.load();
+    this.failed = false;
+    if (data) this.update({ data, status: 'saved', problem: null });
   }
 
   // Settings
@@ -235,12 +336,15 @@ export class AppStore {
   async replaceAll(data: AppData): Promise<void> {
     await this.flush();
     this.setStatus('saving');
+    let stored: AppData | void;
     try {
-      await this.db.replaceAll(data);
+      stored = await this.db.replaceAll(data);
     } catch (e) {
-      this.setStatus('error');
+      this.update({ status: 'error', problem: problemOf(e) });
       throw e;
     }
-    this.set(data, 'saved');
+    // A server returns what it stored, with its versions.
+    this.failed = false;
+    this.update({ data: stored ?? data, status: 'saved', problem: null });
   }
 }
