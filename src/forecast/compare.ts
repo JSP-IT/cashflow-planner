@@ -2,9 +2,9 @@
 // payments, period by period and category by category, up to the date through which actuals are recorded (or the
 // last actual payment when no date is set). A period that is only partly recorded is compared for its recorded days.
 
-import { minDate } from '../domain/dates';
-import type { Granularity } from '../domain/types';
-import { actualFlows, horizonOf, periodsOf, plannedFlows, type Flow, type ForecastInput, type Range } from './forecast';
+import { minDate } from '../domain/dates.ts';
+import type { Granularity } from '../domain/types.ts';
+import { actualFlows, horizonOf, periodsOf, plannedFlows, type Flow, type ForecastInput, type Range } from './forecast.ts';
 
 export interface ComparisonPeriod extends Range {
   key: string;

@@ -1,7 +1,7 @@
 // Calendar dates as ISO strings (YYYY-MM-DD). A date is a day in the calendar, not a moment in time: there are no
 // time zones and no daylight-saving jumps. Arithmetic goes through day numbers (days since 1970-01-01).
 
-import { LIMITS } from './types';
+import { LIMITS } from './types.ts';
 
 const DAY_MS = 86_400_000;
 

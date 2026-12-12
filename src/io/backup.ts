@@ -1,11 +1,12 @@
 // JSON backups of all data. Restoring validates every field, drops unknown ones and refuses the whole file when
 // anything is wrong, so a damaged or hand-edited backup never leaves half-restored data behind.
 //
-// The format is documented in docs/backup-format.md. A later version with a server mode reads the same files.
+// The format is documented in docs/backup-format.md. In server mode the server checks every change and every restored
+// backup with the same functions.
 
-import { isPlanDate } from '../domain/dates';
-import { stripBom } from './files';
-import { ID_PATTERN } from '../domain/ids';
+import { isPlanDate } from '../domain/dates.ts';
+import { stripBom } from './text.ts';
+import { ID_PATTERN } from '../domain/ids.ts';
 import {
   BASE_SCENARIO_ID,
   CURRENCIES,
@@ -24,7 +25,7 @@ import {
   type Recurrence,
   type Scenario,
   type Settings,
-} from '../domain/types';
+} from '../domain/types.ts';
 
 export const BACKUP_FORMAT = 'cashflow-planner-backup';
 export const BACKUP_VERSION = 1;
@@ -62,21 +63,28 @@ export function backupFileName(date: string): string {
 
 /** A problem in a backup file, with the path of the field, for example "items[2].recurrence.interval". */
 export class BackupError extends Error {
-  constructor(
-    readonly code: 'notJson' | 'notBackup' | 'newerVersion' | 'tooLarge' | 'invalid',
-    readonly path = '',
-  ) {
+  readonly code: 'notJson' | 'notBackup' | 'newerVersion' | 'tooLarge' | 'invalid';
+  readonly path: string;
+
+  constructor(code: BackupError['code'], path = '') {
     super(path ? `${code} at ${path}` : code);
+    this.code = code;
+    this.path = path;
   }
 }
 
 type Obj = Record<string, unknown>;
 
+// No parameter properties here: the server runs this module with Node's type stripping, which allows only erasable
+// TypeScript syntax.
 class Reader {
-  constructor(
-    private readonly value: Obj,
-    readonly path: string,
-  ) {}
+  private readonly value: Obj;
+  readonly path: string;
+
+  constructor(value: Obj, path: string) {
+    this.value = value;
+    this.path = path;
+  }
 
   static of(value: unknown, path: string): Reader {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new BackupError('invalid', path);
@@ -149,8 +157,8 @@ class Reader {
   }
 }
 
-function readSettings(value: unknown): Settings {
-  const r = Reader.of(value, 'settings');
+export function readSettings(value: unknown, path = 'settings'): Settings {
+  const r = Reader.of(value, path);
   const settings: Settings = {
     version: r.int('version', 1, Number.MAX_SAFE_INTEGER),
     updatedAt: r.timestamp('updatedAt'),
@@ -210,7 +218,7 @@ function readRecurrence(value: unknown, path: string): Recurrence {
 
 function readItem(value: unknown, path: string): PlannedItem {
   const r = Reader.of(value, path);
-  return {
+  const item: PlannedItem = {
     ...r.meta(),
     name: nonEmpty(r, 'name', LIMITS.name),
     direction: r.oneOf('direction', DIRECTIONS),
@@ -223,6 +231,8 @@ function readItem(value: unknown, path: string): PlannedItem {
     source: r.oneOf('source', SOURCES),
     sourceRef: r.text('sourceRef', LIMITS.sourceRef),
   };
+  if (item.recurrence.until !== '' && item.recurrence.until < item.date) throw new BackupError('invalid', `${path}.recurrence.until`);
+  return item;
 }
 
 function readActual(value: unknown, path: string): Actual {
@@ -238,6 +248,14 @@ function readActual(value: unknown, path: string): Actual {
     source: r.oneOf('source', SOURCES),
     sourceRef: r.text('sourceRef', LIMITS.sourceRef),
   };
+}
+
+/** The validation of one record of each kind, as in a backup: for the changes that the server receives. */
+export const RECORD_READERS = { categories: readCategory, scenarios: readScenario, items: readItem, actuals: readActual } as const;
+
+/** The base plan has no changes: it is the plan as entered. */
+export function isPlainBase(s: Scenario): boolean {
+  return !s.incomeChange && !s.expenseChange && !s.incomeDelayDays && !s.expenseDelayDays && s.excludedItemIds.length === 0;
 }
 
 function uniqueIds(list: { id: string }[], path: string): Set<string> {
@@ -274,8 +292,7 @@ export function readBackup(value: unknown): AppData {
 
   const base = scenarios.findIndex((s) => s.id === BASE_SCENARIO_ID);
   if (base < 0) throw new BackupError('invalid', 'scenarios');
-  const b = scenarios[base]!;
-  if (b.incomeChange || b.expenseChange || b.incomeDelayDays || b.expenseDelayDays || b.excludedItemIds.length) throw new BackupError('invalid', `scenarios[${base}]`);
+  if (!isPlainBase(scenarios[base]!)) throw new BackupError('invalid', `scenarios[${base}]`);
   if (!scenarioIds.has(settings.activeScenarioId)) throw new BackupError('invalid', 'settings.activeScenarioId');
   scenarios.forEach((s, i) =>
     s.excludedItemIds.forEach((id, j) => {
@@ -285,7 +302,6 @@ export function readBackup(value: unknown): AppData {
   items.forEach((item, i) => {
     if (item.categoryId !== null && !categoryIds.has(item.categoryId)) throw new BackupError('invalid', `items[${i}].categoryId`);
     if (item.scenarioId !== null && !scenarioIds.has(item.scenarioId)) throw new BackupError('invalid', `items[${i}].scenarioId`);
-    if (item.recurrence.until !== '' && item.recurrence.until < item.date) throw new BackupError('invalid', `items[${i}].recurrence.until`);
   });
   actuals.forEach((a, i) => {
     if (a.categoryId !== null && !categoryIds.has(a.categoryId)) throw new BackupError('invalid', `actuals[${i}].categoryId`);

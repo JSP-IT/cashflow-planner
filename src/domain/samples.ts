@@ -2,12 +2,12 @@
 // customers and a few larger projects. The plan starts two months before today, so it also has two months of actual
 // payments to compare with the plan. Every name and figure is invented.
 
-import { addDays, addMonths, endOfMonth, isoOf, isoWeekday, startOfMonth, ymd } from './dates';
-import { applyChange } from './money';
-import { baseScenario, defaultCategories, defaultSettings, newScenario } from './defaults';
-import { newId, nowIso } from './ids';
-import type { Actual, AppData, Direction, Language, PlannedItem, Recurrence, Scenario, WeekendRule } from './types';
-import { occurrences } from '../forecast/recurrence';
+import { addDays, addMonths, endOfMonth, isoOf, isoWeekday, startOfMonth, ymd } from './dates.ts';
+import { applyChange } from './money.ts';
+import { baseScenario, defaultCategories, defaultSettings, newScenario } from './defaults.ts';
+import { newId, nowIso } from './ids.ts';
+import type { Actual, AppData, Direction, Language, PlannedItem, Recurrence, Scenario, WeekendRule } from './types.ts';
+import { occurrences } from '../forecast/recurrence.ts';
 
 type Repeat = 'once' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 

@@ -125,6 +125,14 @@ export interface Settings {
   granularity: Granularity;
 }
 
+/**
+ * In server mode the plan is shared, but each person keeps these settings in their own browser: the language, the
+ * scenario in use and the periods of the forecast. The other settings are the organisation's.
+ */
+export const PERSONAL_SETTINGS = ['language', 'activeScenarioId', 'granularity'] as const;
+export type PersonalSettings = Pick<Settings, (typeof PERSONAL_SETTINGS)[number]>;
+export type SharedSettings = Omit<Settings, (typeof PERSONAL_SETTINGS)[number]>;
+
 export interface AppData {
   settings: Settings;
   categories: Category[];
