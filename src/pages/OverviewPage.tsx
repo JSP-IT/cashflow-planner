@@ -11,12 +11,14 @@ import { useActiveScenario, useForecast, useMoney, useToday } from '../hooks';
 import { useI18n } from '../i18n';
 import { formatDate } from '../i18n/format';
 import { href } from '../router';
+import { useAccess } from '../session';
 import { useStore, useStoreState } from '../storage/context';
 
 export function OverviewPage() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { canEdit, canAdmin } = useAccess();
   const toast = useToast();
   const today = useToday();
   const scenario = useActiveScenario();
@@ -32,24 +34,33 @@ export function OverviewPage() {
         <section className="empty-state">
           <h2>{t('overview.emptyTitle')}</h2>
           <p>{t('overview.emptyText')}</p>
-          <div className="button-row">
-            <a className="button" href={href('settings')}>
-              <SettingsIcon size={16} aria-hidden /> {t('overview.setOpening')}
-            </a>
-            <button type="button" className="button button-primary" onClick={() => setAdding(true)}>
-              <Plus size={16} aria-hidden /> {t('overview.addFirst')}
-            </button>
-            <button
-              type="button"
-              className="button"
-              onClick={async () => {
-                await store.replaceAll(sampleData(language, today));
-                toast(t('settings.sampleLoaded'));
-              }}
-            >
-              <Sparkles size={16} aria-hidden /> {t('overview.loadSample')}
-            </button>
-          </div>
+          {canEdit && (
+            <div className="button-row">
+              <a className="button" href={href('settings')}>
+                <SettingsIcon size={16} aria-hidden /> {t('overview.setOpening')}
+              </a>
+              <button type="button" className="button button-primary" onClick={() => setAdding(true)}>
+                <Plus size={16} aria-hidden /> {t('overview.addFirst')}
+              </button>
+              {/* In server mode loading the example replaces the plan for everyone: administrators only. */}
+              {canAdmin && (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={async () => {
+                    try {
+                      await store.replaceAll(sampleData(language, today));
+                    } catch {
+                      return;
+                    }
+                    toast(t('settings.sampleLoaded'));
+                  }}
+                >
+                  <Sparkles size={16} aria-hidden /> {t('overview.loadSample')}
+                </button>
+              )}
+            </div>
+          )}
         </section>
         {adding && <ItemDialog item={null} direction="in" onClose={() => setAdding(false)} />}
         <Disclaimer />

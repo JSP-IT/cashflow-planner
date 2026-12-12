@@ -15,6 +15,7 @@ import { useI18n } from '../i18n';
 import { formatDate, periodLabel } from '../i18n/format';
 import { exportActualsCsv } from '../io/csv';
 import { download } from '../io/files';
+import { useAccess } from '../session';
 import { useStore, useStoreState } from '../storage/context';
 
 const LISTED = 100;
@@ -35,6 +36,7 @@ export function ActualsPage() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { canEdit } = useAccess();
   const toast = useToast();
   const money = useMoney();
   const today = useToday();
@@ -69,12 +71,16 @@ export function ActualsPage() {
       <div className="page-head">
         <h1>{t('actuals.title')}</h1>
         <div className="toolbar">
-          <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'edit', actual: null })}>
-            <Plus size={16} aria-hidden /> {t('actuals.add')}
-          </button>
-          <button type="button" className="button" onClick={() => setDialog({ kind: 'csv' })}>
-            <FileInput size={16} aria-hidden /> {t('common.importCsv')}
-          </button>
+          {canEdit && (
+            <>
+              <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'edit', actual: null })}>
+                <Plus size={16} aria-hidden /> {t('actuals.add')}
+              </button>
+              <button type="button" className="button" onClick={() => setDialog({ kind: 'csv' })}>
+                <FileInput size={16} aria-hidden /> {t('common.importCsv')}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="button"
@@ -92,13 +98,13 @@ export function ActualsPage() {
           className="through-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!throughError) saveThrough(through);
+            if (!throughError && canEdit) saveThrough(through);
           }}
         >
           <Field label={t('actuals.through')} hint={t('actuals.throughHint')} error={throughError}>
-            {(p) => <input {...p} type="date" value={through} min={horizon.start} max={horizon.end} onChange={(e) => setThrough(e.target.value)} />}
+            {(p) => <input {...p} type="date" value={through} min={horizon.start} max={horizon.end} onChange={(e) => setThrough(e.target.value)} readOnly={!canEdit} />}
           </Field>
-          <div className="button-row">
+          <div className="button-row" hidden={!canEdit}>
             <button type="submit" className="button button-primary" disabled={through === settings.actualsThrough}>
               {t('common.save')}
             </button>
@@ -237,9 +243,11 @@ export function ActualsPage() {
                     {t('common.amount')}
                   </th>
                   <th scope="col">{t('common.category')}</th>
-                  <th scope="col">
-                    <span className="visually-hidden">{t('common.actions')}</span>
-                  </th>
+                  {canEdit && (
+                    <th scope="col">
+                      <span className="visually-hidden">{t('common.actions')}</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -254,14 +262,16 @@ export function ActualsPage() {
                       {money(a.direction === 'in' ? a.amount : -a.amount)}
                     </td>
                     <td data-label={t('common.category')}>{a.categoryId ? categoryName(a.categoryId) : ''}</td>
-                    <td className="actions">
-                      <button type="button" className="icon-button" aria-label={`${t('common.edit')}: ${a.name}`} onClick={() => setDialog({ kind: 'edit', actual: a })}>
-                        <Pencil size={16} aria-hidden />
-                      </button>
-                      <button type="button" className="icon-button danger" aria-label={`${t('common.delete')}: ${a.name}`} onClick={() => setDialog({ kind: 'delete', actual: a })}>
-                        <Trash2 size={16} aria-hidden />
-                      </button>
-                    </td>
+                    {canEdit && (
+                      <td className="actions">
+                        <button type="button" className="icon-button" aria-label={`${t('common.edit')}: ${a.name}`} onClick={() => setDialog({ kind: 'edit', actual: a })}>
+                          <Pencil size={16} aria-hidden />
+                        </button>
+                        <button type="button" className="icon-button danger" aria-label={`${t('common.delete')}: ${a.name}`} onClick={() => setDialog({ kind: 'delete', actual: a })}>
+                          <Trash2 size={16} aria-hidden />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -1,8 +1,9 @@
-// Storage in the browser's IndexedDB. Nothing leaves the device: there is no server, account or external service.
+// Storage in the browser's IndexedDB (local mode). Nothing leaves the device: there is no server, account or external
+// service.
 //
 // The application state (store.ts) talks to storage only through the DataStorage interface: whole records by kind
-// and id. A later version can add a server implementation of the same interface for shared data, as the other
-// JSP-IT browser apps do, without changing the forecast, the pages or the backup format.
+// and id. In server mode the same interface stores the plan on the app's own server (remote.ts), so the forecast, the
+// pages and the backup format are the same in both modes.
 
 import { BASE_SCENARIO_ID, type Actual, type AppData, type Category, type PlannedItem, type Scenario, type Settings } from '../domain/types';
 
@@ -34,8 +35,8 @@ export interface DataStorage {
   load(): Promise<AppData | null>;
   /** Writes a change in one transaction: either all of it is stored or nothing. */
   apply(change: Change): Promise<void>;
-  /** Replaces all data in one transaction. */
-  replaceAll(data: AppData): Promise<void>;
+  /** Replaces all data in one transaction. A server returns what it stored. */
+  replaceAll(data: AppData): Promise<AppData | void>;
 }
 
 function request<T>(req: IDBRequest<T>): Promise<T> {

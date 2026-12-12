@@ -14,6 +14,7 @@ import { useI18n } from '../i18n';
 import { formatDate } from '../i18n/format';
 import { BackupError, backupFileName, createBackup, parseBackup } from '../io/backup';
 import { download, readText, stripBom } from '../io/files';
+import { useAccess } from '../session';
 import { useStore, useStoreState } from '../storage/context';
 import { LimitError } from '../storage/store';
 
@@ -21,6 +22,7 @@ function PlanSettings() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { canEdit } = useAccess();
   const toast = useToast();
   const s = data.settings;
   const [companyName, setCompanyName] = useState(s.companyName);
@@ -66,7 +68,9 @@ function PlanSettings() {
   return (
     <section className="card">
       <h2>{t('settings.plan')}</h2>
+      {/* Viewers of server mode see the shared settings but cannot change them. */}
       <form className="form-grid" onSubmit={save} noValidate>
+        <fieldset className="contents" disabled={!canEdit}>
         {submitted && !valid && (
           <p className="form-error span-2" role="alert">
             {t('common.fixErrors')}
@@ -98,11 +102,14 @@ function PlanSettings() {
         <Field label={t('settings.minimum', { currency })} hint={t('settings.minimumHint')} error={show(errors.minimum)}>
           {(p) => <input {...p} type="text" inputMode="decimal" value={minimum} onChange={(e) => setMinimum(e.target.value)} autoComplete="off" />}
         </Field>
-        <div className="button-row span-2">
-          <button type="submit" className="button button-primary">
-            {t('common.save')}
-          </button>
-        </div>
+        {canEdit && (
+          <div className="button-row span-2">
+            <button type="submit" className="button button-primary">
+              {t('common.save')}
+            </button>
+          </div>
+        )}
+        </fieldset>
       </form>
     </section>
   );
@@ -172,6 +179,7 @@ function Categories() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { canEdit } = useAccess();
   const toast = useToast();
   const [editing, setEditing] = useState<{ category: Category | null } | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
@@ -181,9 +189,11 @@ function Categories() {
     <section className="card">
       <div className="section-head">
         <h2>{t('settings.categories')}</h2>
-        <button type="button" className="button" onClick={() => setEditing({ category: null })}>
-          <Plus size={16} aria-hidden /> {t('settings.addCategory')}
-        </button>
+        {canEdit && (
+          <button type="button" className="button" onClick={() => setEditing({ category: null })}>
+            <Plus size={16} aria-hidden /> {t('settings.addCategory')}
+          </button>
+        )}
       </div>
       <p className="muted">{t('settings.categoriesHint')}</p>
       <div className="grid-2">
@@ -197,14 +207,16 @@ function Categories() {
                 .map((c) => (
                   <li key={c.id}>
                     <span>{c.name}</span>
-                    <span className="actions">
-                      <button type="button" className="icon-button" aria-label={`${t('common.edit')}: ${c.name}`} onClick={() => setEditing({ category: c })}>
-                        <Pencil size={16} aria-hidden />
-                      </button>
-                      <button type="button" className="icon-button danger" aria-label={`${t('common.delete')}: ${c.name}`} onClick={() => setDeleting(c)}>
-                        <Trash2 size={16} aria-hidden />
-                      </button>
-                    </span>
+                    {canEdit && (
+                      <span className="actions">
+                        <button type="button" className="icon-button" aria-label={`${t('common.edit')}: ${c.name}`} onClick={() => setEditing({ category: c })}>
+                          <Pencil size={16} aria-hidden />
+                        </button>
+                        <button type="button" className="icon-button danger" aria-label={`${t('common.delete')}: ${c.name}`} onClick={() => setDeleting(c)}>
+                          <Trash2 size={16} aria-hidden />
+                        </button>
+                      </span>
+                    )}
                   </li>
                 ))}
             </ul>
@@ -236,6 +248,8 @@ function DataSection() {
   const { t, language } = useI18n();
   const store = useStore();
   const { data } = useStoreState();
+  const { mode, canAdmin } = useAccess();
+  const server = mode === 'server';
   const toast = useToast();
   const today = useToday();
   const file = useRef<HTMLInputElement>(null);
@@ -260,15 +274,20 @@ function DataSection() {
 
   const replace = async (next: AppData, message: string) => {
     setPending(null);
-    await store.replaceAll(next);
+    try {
+      await store.replaceAll(next);
+    } catch {
+      // The store tells why (server mode) or that saving failed.
+      return;
+    }
     toast(message);
   };
 
   return (
     <section className="card">
       <h2>{t('settings.data')}</h2>
-      <p>{t('settings.dataText')}</p>
-      <p className="muted">{t('settings.offline')}</p>
+      <p>{server ? t('settings.dataTextServer') : t('settings.dataText')}</p>
+      <p className="muted">{server ? (canAdmin ? t('settings.moveToServer') : t('settings.adminOnly')) : t('settings.offline')}</p>
       <div className="button-row">
         <button
           type="button"
@@ -280,16 +299,20 @@ function DataSection() {
         >
           <Download size={16} aria-hidden /> {t('settings.export')}
         </button>
-        <button type="button" className="button" onClick={() => file.current?.click()}>
-          <Upload size={16} aria-hidden /> {t('settings.restore')}
-        </button>
-        <input ref={file} type="file" accept=".json,application/json" className="visually-hidden" tabIndex={-1} aria-hidden onChange={(e) => void choose(e.target.files?.[0])} />
-        <button type="button" className="button" onClick={() => setPending({ kind: 'sample' })}>
-          <Sparkles size={16} aria-hidden /> {t('settings.loadSample')}
-        </button>
-        <button type="button" className="button button-danger" onClick={() => setPending({ kind: 'deleteAll' })}>
-          <Trash2 size={16} aria-hidden /> {t('settings.deleteAll')}
-        </button>
+        {canAdmin && (
+          <>
+            <button type="button" className="button" onClick={() => file.current?.click()}>
+              <Upload size={16} aria-hidden /> {t('settings.restore')}
+            </button>
+            <input ref={file} type="file" accept=".json,application/json" className="visually-hidden" tabIndex={-1} aria-hidden onChange={(e) => void choose(e.target.files?.[0])} />
+            <button type="button" className="button" onClick={() => setPending({ kind: 'sample' })}>
+              <Sparkles size={16} aria-hidden /> {t('settings.loadSample')}
+            </button>
+            <button type="button" className="button button-danger" onClick={() => setPending({ kind: 'deleteAll' })}>
+              <Trash2 size={16} aria-hidden /> {t('settings.deleteAll')}
+            </button>
+          </>
+        )}
       </div>
       {error && (
         <p className="form-error" role="alert">
@@ -299,7 +322,7 @@ function DataSection() {
       {pending?.kind === 'restore' && (
         <Confirm
           title={t('settings.restoreTitle')}
-          message={t('settings.restoreText', {
+          message={t(server ? 'settings.restoreTextServer' : 'settings.restoreText', {
             date: formatDate(pending.date, language),
             items: pending.data.items.length,
             actuals: pending.data.actuals.length,
@@ -314,7 +337,7 @@ function DataSection() {
       {pending?.kind === 'sample' && (
         <Confirm
           title={t('settings.loadSampleTitle')}
-          message={t('settings.loadSampleText')}
+          message={t(server ? 'settings.loadSampleTextServer' : 'settings.loadSampleText')}
           confirmLabel={t('settings.loadSample')}
           danger
           onCancel={() => setPending(null)}
@@ -324,7 +347,7 @@ function DataSection() {
       {pending?.kind === 'deleteAll' && (
         <Confirm
           title={t('settings.deleteAllTitle')}
-          message={t('settings.deleteAllText')}
+          message={t(server ? 'settings.deleteAllTextServer' : 'settings.deleteAllText')}
           confirmLabel={t('settings.deleteAll')}
           danger
           onCancel={() => setPending(null)}
