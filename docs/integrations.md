@@ -138,6 +138,20 @@ Example files: [samples/expense-calculator-en.csv](../samples/expense-calculator
 - **Planned and actual payments** as CSV: see [csv-format.md](csv-format.md).
 - **Everything** as a JSON backup: see [backup-format.md](backup-format.md).
 
+## JSP-IT Business Suite (server mode)
+
+In server mode Cashflow Planner also answers the suite's
+[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) version 1 over
+HTTP, with the signed-in person's own access token: the dashboard's summary (cash today, the lowest balance ahead,
+payments and income of the next 7 days), the "Today" feed and the agenda of the suite's calendars (payments due,
+income expected, actual payments and balance warnings), example data, and the export and import that move the plan
+to another installation. The endpoints and their answers are in the README under
+[Server mode](../README.md#jsp-it-business-suite-dashboard).
+
+Cashflow Planner only answers these requests: it calls no other application, and the file contracts above work the
+same in both modes. In server mode an editor imports the files of Quotation Calculator and Expense Calculator into
+the shared plan.
+
 ## Versioning
 
 - The Quotation Calculator document is versioned by its `formatVersion`; Cashflow Planner reads version 1 and refuses

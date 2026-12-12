@@ -2,8 +2,9 @@
 
 **Settings → Export backup (JSON)** saves the whole plan in one UTF-8 JSON file, `cashflow-backup-YYYY-MM-DD.json`.
 **Settings → Restore from backup** replaces all data in the browser with a backup, after checking it completely.
-The same file moves a plan to another browser or device, and a later version with a server mode reads the same
-files.
+The same file moves a plan to another browser or device, or from a browser to server mode. In server mode everyone
+who may sign in exports the shared plan in this format (`GET /api/backup`), and administrators restore it
+(`POST /api/backup`), which replaces the shared plan for everyone.
 
 ## Structure
 
@@ -114,5 +115,12 @@ planned payments. At most 20,000.
   `items[12].recurrence.interval`) and **nothing changes**.
 - Unknown fields are ignored and dropped.
 - After you confirm, the data is written in one IndexedDB transaction: all of it, or none of it.
+
+In server mode the server checks the file with the same code and writes it in one database transaction. The
+records keep their ids and get a new version, higher than the one stored, so that pages still open on the old plan
+see the change. The **personal settings** in the file (`language`, `activeScenarioId` and `granularity`) are not
+shared: they become the settings of the administrator's browser, and a backup exported in server mode has the
+settings of the browser that exported it. The suite export of server mode (`cashflow-planner-suite-export`, see the
+README) holds the same `data` without the personal settings.
 
 A complete example: [samples/sample-backup.json](../samples/sample-backup.json) (the example company).

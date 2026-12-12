@@ -16,8 +16,15 @@ print a **report** or save it as PDF. Plans move in and out as **CSV** and **JSO
 from **Quotation Calculator** and fixed expenses from **Expense Calculator** can be imported. The interface is in
 **Finnish and English**, in light and dark.
 
-There is **no server, no account and no external service**: the application is a static web page, your data is
-stored only in your own browser (IndexedDB), and after the first visit it also works **offline**.
+The application runs in one of two modes:
+
+- **Local mode** (the default): there is **no server, no account and no external service**. The application is a
+  static web page, your data is stored only in your own browser (IndexedDB), and after the first visit it also works
+  **offline**.
+- **Server mode** (optional, switched on by configuration): people sign in with single sign-on (OpenID Connect, for
+  example Keycloak in [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and the plan is stored
+  on your server and shared by everyone in the organisation, with viewer, editor and administrator roles. See
+  [Server mode](#server-mode).
 
 **Cashflow Planner or Expense Calculator?** [Expense Calculator](https://github.com/JSP-IT/expense-calculator)
 works out what running the business costs, and how much you must sell to break even. Cashflow Planner plans **when**
@@ -37,6 +44,7 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 - [Quotation Calculator and Expense Calculator](#quotation-calculator-and-expense-calculator)
 - [Backups, storage and offline use](#backups-storage-and-offline-use)
 - [Example company and sample files](#example-company-and-sample-files)
+- [Server mode](#server-mode)
 - [Deployment](#deployment)
 - [Interoperability](#interoperability)
 - [Development](#development)
@@ -72,6 +80,10 @@ together: import the fixed expenses from Expense Calculator and add the timing o
   forecast.
 - **Finnish and English**, **light and dark** following the device setting, desktop and mobile layouts, keyboard
   operable and labelled for screen readers; works **offline** after the first visit.
+- **Optional server mode:** single sign-on, one plan shared by the organisation, roles, conflict detection when two
+  people change the plan at the same time, cash figures, payments due and balance warnings for the JSP-IT Business
+  Suite dashboard, Today feed and calendars, removable example data for trying the suite, and the suite's export and
+  import for moving the plan to another installation.
 
 ## Screenshots
 
@@ -89,6 +101,12 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 | The dark theme follows the device setting | Scenarios in the dark theme |
 | ![Overview in Finnish](docs/screenshots/overview-fi.png) | ![Weekly forecast in Finnish, dark](docs/screenshots/forecast-fi-dark.png) |
 | Kassavirtasuunnittelu: the interface in Finnish | The forecast in Finnish, dark |
+| ![Server mode](docs/screenshots/server-overview.png) | ![Server mode in the dark theme](docs/screenshots/server-overview-dark.png) |
+| Server mode: the shared plan, the link back to the suite and the signed-in person | Server mode in the dark theme |
+| ![A viewer in server mode, in Finnish](docs/screenshots/server-viewer-fi.png) | ![A viewer in server mode, in Finnish, dark](docs/screenshots/server-viewer-fi-dark.png) |
+| A viewer sees the plan read-only | The same in the dark theme |
+| ![Signed out](docs/screenshots/server-sign-in.png) | ![Signed out, dark](docs/screenshots/server-sign-in-dark.png) |
+| After signing out: single sign-on only, no password | The same in the dark theme |
 
 On a phone:
 
@@ -108,10 +126,13 @@ docker compose up -d --build
 Open http://localhost:8080 (set `PORT=9000` to use another port). A ready-made image is published for every release:
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.1
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.2
 ```
 
-**From a release:** download `cashflow-planner-v0.1.1.zip` from the
+Without any settings the container runs in local mode; for a shared plan with single sign-on see
+[Server mode](#server-mode).
+
+**From a release:** download `cashflow-planner-v0.2.0.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -192,16 +213,20 @@ There is no network connection between the applications: you move the files.
 
 ## Backups, storage and offline use
 
-All data is stored in **IndexedDB in your browser, on this device only**. Nothing is sent anywhere. Clearing the
-browser's site data for the page deletes it, and another browser or device does not see it.
+**In local mode** all data is stored in **IndexedDB in your browser, on this device only**. Nothing is sent anywhere.
+Clearing the browser's site data for the page deletes it, and another browser or device does not see it.
 
 - **Settings → Export backup (JSON)** saves the whole plan in one file. Export one regularly and keep it somewhere
   safe. The format is documented in [docs/backup-format.md](docs/backup-format.md).
 - **Settings → Restore from backup** replaces all data in this browser with a backup. The file is validated
   completely first (types, ranges, dates, references); a damaged file is refused and nothing changes.
-- A backup is also the way to move a plan to another browser or computer.
+- A backup is also the way to move a plan to another browser or computer, or into server mode.
 - **Offline:** after the first visit, a service worker keeps a copy of the application in the browser, so it opens
   and works without a network connection. A new version is loaded the next time the page is opened online.
+
+**In server mode** the plan is stored on the server and shared by the organisation (see [Server mode](#server-mode)).
+Everyone who may sign in can export the same JSON backup of the shared plan; administrators can restore one, which
+replaces the shared plan for everyone. Server mode needs the server, so it does not work offline.
 
 ## Example company and sample files
 
@@ -224,22 +249,284 @@ The [samples](samples) folder contains files made with the example company:
 
 The company, people, customers and figures are invented.
 
+## Server mode
+
+In server mode the same application works like the other server apps of
+[JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite): people sign in with the organisation's single
+sign-on, and the plan (the plan settings, categories, scenarios, planned and actual payments) is stored on the server
+in SQLite and shared by everyone who may use the app. There is one plan per installation; scenarios are the way to
+keep alternatives side by side. The container image does both: without `OIDC_ISSUER` it runs in local mode exactly as
+before, with `OIDC_ISSUER` it runs in server mode.
+
+The web page asks the server `GET /api/config` when it starts. A server in server mode answers
+`{"mode":"server"}`; anything else (a 404, a network error or a page that is not JSON, as on a static web host)
+means local mode, so the release archives keep working on any static host. Once a browser has used the app in server
+mode, it shows "The server cannot be reached" with a **Try again** button when the server is down, instead of
+falling back to an empty local plan.
+
+### Running it
+
+In JSP-IT Business Suite this is set up for you: the suite registers the app at its Keycloak and passes the settings.
+To run it yourself, register the app at your OpenID Connect provider (Keycloak, Microsoft Entra ID or any standard
+provider) as a confidential client with:
+
+- redirect URI `PUBLIC_URL/auth/oidc/callback` and post-logout redirect URI `PUBLIC_URL/`;
+- PKCE (`S256`) and the scopes `openid profile email`;
+- the person's roles for the client in the claim `resource_access.<client id>.roles` (Keycloak's client roles):
+  `viewer`, `editor` or `admin`.
+
+Then run the image with the settings and a volume for the database, behind a reverse proxy that serves HTTPS:
+
+```yaml
+services:
+  cashflow-planner:
+    image: ghcr.io/jsp-it/cashflow-planner:0.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      PUBLIC_URL: https://cashflow.example.com
+      OIDC_ISSUER: https://auth.example.com/realms/example
+      OIDC_CLIENT_ID: cashflow-planner
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      OIDC_PROVIDER_NAME: Example SSO
+      SUITE_URL: https://suite.example.com
+      TZ: Europe/Helsinki
+    secrets:
+      - oidc_client_secret
+    volumes:
+      - cashflow-planner-data:/data
+
+secrets:
+  oidc_client_secret:
+    file: ./oidc_client_secret.txt
+
+volumes:
+  cashflow-planner-data:
+```
+
+Without a container: build with `npm ci && npm run build`, then run `npm start` (Node.js 24 or later) with the same
+environment variables; the server serves `dist/` and the API on one port.
+
+The server refuses to start, with a message that names every problem, when server mode is switched on without a
+working configuration (for example without `PUBLIC_URL` or the client secret).
+
+### Settings
+
+All settings are environment variables. None is needed in local mode.
+
+| Variable | Default | Description |
+|---|---|---|
+| `OIDC_ISSUER` | – | The single sign-on provider, for example `https://auth.example.com/realms/example`. Switches server mode on. |
+| `PUBLIC_URL` | – | The app's public address, for example `https://cashflow.example.com`. Required in server mode: the sign-in redirect addresses and the links of the suite summary, feed and agenda are built from it. |
+| `OIDC_CLIENT_ID` | `cashflow-planner` | The app's client id at the provider. |
+| `OIDC_CLIENT_SECRET` | – | The client secret. Required in server mode, or `OIDC_CLIENT_SECRET_FILE`, a file that holds it. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the app's header. |
+| `DATABASE_PATH` | `/data/cashflow-planner.db` | The SQLite database, created on first start. Not used in local mode. |
+| `COOKIE_SECURE` | `true` in the image | Mark the session cookie `Secure`. Set to `false` only when people use the app over plain HTTP on another address than `localhost`. |
+| `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity. |
+| `SESSION_MAX_HOURS` | `168` | Maximum session length. |
+| `TZ` | `UTC` in the image | Time zone of the server; decides what "today" is for the suite summary, and for the feed, agenda and example data when the suite does not say. |
+| `HOST` | `0.0.0.0` in the image | Address to listen on. |
+| `PORT` | `8080` | Port. |
+| `LOG_LEVEL` | `info` in the image | `fatal`, `error`, `warn`, `info`, `debug`. |
+
+### Signing in and roles
+
+There is no sign-in form and no password: in server mode people come only through single sign-on. The app goes
+straight to the provider and back to the page the person wanted, so a person already signed in there gets in
+without a click. After signing out (which also ends the session at the provider) the app shows "You have signed
+out." with a sign-in button instead, and so it does for a minute after it last went to the provider, so that a
+browser that does not keep the app's cookies cannot loop.
+
+At each sign-in the app finds the person by the provider's subject, or links the person with the same email address
+if the provider has verified it, or adds the person. The name, email address and role come from the provider at
+every sign-in. With several roles the most privileged one counts.
+
+| Role | May |
+|---|---|
+| `viewer` | See the whole plan, the forecasts, scenarios, actuals and the report, export CSV files and a backup, and choose their own language, scenario and periods. The app is read only, with the note "You can view the plan but not change it." |
+| `editor` | Also add, change and delete planned and actual payments, scenarios and categories, import CSV files and the files of Quotation Calculator and Expense Calculator, and change the plan settings. |
+| `admin` | Also restore a backup that replaces the shared plan, load the example company and delete all data. |
+
+A person without any of the three roles gets a "no access" page. The server checks the role on every request; the
+web page only hides or disables what the role may not do. **Personal settings stay in each browser:** the interface
+language, the scenario in use on the pages and the weekly or monthly periods of the forecast. Everything else is
+shared.
+
+Every record has a version, and every change sends the versions it was based on. When someone else has changed the
+plan in between (or deleted a category or scenario the change uses), the whole change is refused, and the page loads
+the latest plan with the note "Someone else changed the plan; showing the latest version." The page also loads
+other people's changes when it becomes visible again. When saving fails because the server cannot be reached, the
+change stays visible and is sent again, in order, every few seconds; when the session has ended, the app offers to
+sign in again.
+
+### Backups and import in server mode
+
+- **Settings → Export backup (JSON)**, for everyone, downloads the shared plan in the same format as a local-mode
+  backup (`GET /api/backup`).
+- **Settings → Restore from backup**, for administrators, validates the file completely and then replaces the
+  shared plan in one transaction (`POST /api/backup`). **A backup exported in local mode moves your plan to the
+  server this way:** export it in the browser you used, open the app in server mode as an administrator and restore
+  it. The personal settings in the file (language, scenario in use and periods) become that administrator's own.
+- The whole state is the SQLite database in the `/data` volume. For a copy of the file while the app runs, use
+  SQLite's online backup, for example
+  `docker compose exec cashflow-planner node -e "new (require('node:sqlite').DatabaseSync)('/data/cashflow-planner.db').exec(\"VACUUM INTO '/data/backup.db'\")"`.
+  To restore, stop the app and replace the database file (remove the `-wal` and `-shm` files next to it).
+
+### JSP-IT Business Suite dashboard
+
+All of these use the **base plan** (the plan without a scenario), in the plan's currency, so they are the same for
+everyone.
+
+- `GET /api/suite/summary` gives the dashboard four numbers in whole currency units: the balance today (with the
+  actual payments, as on the overview), the lowest balance ahead and its date (a warning below the minimum balance,
+  danger below zero), and the payments and income due in the next 7 days. Each links to the page in the app.
+- `GET /api/suite/feed?date=YYYY-MM-DD&tz=<IANA zone>` gives the dashboard's "Today" feed the payments due and income
+  expected on the day, the actual payments recorded for the day, a warning when the forecast balance falls below the
+  minimum or below zero that day, and the changes made to the plan during the day (up to now), grouped by kind and
+  person ("Planned payments changed: Rent, Salaries and 3 more", "By Maija Virtanen"). Without `date` and `tz` the
+  day is today in the server's time zone.
+- `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the suite's calendars the planned
+  payments and income of up to 92 days as all-day items ("Payment due: Rent", with the amount and category), the
+  actual payments recorded, and the days the forecast balance falls below the minimum or below zero. `from` and `to`
+  are required; a missing or invalid value, `to` before `from` or more than 92 days answers 400.
+- `GET`, `POST` and `DELETE /api/suite/demo` show, add and remove the suite's example data. `GET` needs a role in the
+  app, `POST` and `DELETE` the `admin` role. All three answer
+  `{"contract": 1, "app": "cashflow-planner", "demo": {"present": true, "items": 54}}` with the number of demo records
+  stored.
+- `GET /api/suite/export`, `GET /api/suite/import` and `POST /api/suite/import` move the plan to another suite
+  installation; administrators only. See [Moving to another suite installation](#moving-to-another-suite-installation).
+
+All of them accept only the provider's signed access tokens whose audience includes the app's client, and need a
+role in the app; the person is linked like at sign-in. Cashflow Planner only answers: it calls no other app. See the
+suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+
+#### Example data
+
+`POST /api/suite/demo?tz=<IANA zone>` (the time zone is optional, the server's own by default) fills the app with the
+plan of the example company, in the language of `Accept-Language` (Finnish or English): Harbour Lane Renovations Ltd
+(Rantakadun Remontti Oy), the same plan as the web page's **Load the example company**, with its planned payments,
+three scenarios and two months of actual payments, made and changed by three example people (Maija Virtanen, Juha
+Nieminen and Anna Korhonen) and by the administrator who adds it, some of it earlier today so that the dashboard's
+feed has something to show. The plan settings (company name, opening balance and date, minimum balance, actuals
+recorded through) are filled in only while they are still those of a new plan. Adding it again replaces the earlier
+example data.
+
+- Every record the demo adds is **marked as demo data in the database** (a `demo` column); nothing is guessed from
+  the content, and the organisation's own payments, scenarios, categories and settings are never changed by adding
+  it. The default categories and the base plan are shared with the organisation's own plan and are not added twice.
+- The example people have email addresses under the reserved `.invalid` domain, no single sign-on subject and are
+  deactivated: nobody can sign in as them, and single sign-on never links a person to them.
+- `DELETE /api/suite/demo` removes the demo payments, scenarios and people and nothing else. A demo category or
+  scenario that the organisation's own payments use is kept as the organisation's own. Plan settings that the demo
+  filled in get their earlier state back, unless someone has changed them since; then they are kept.
+- A demo payment that someone has edited is still demo data and is removed with the rest.
+
+#### Moving to another suite installation
+
+JSP-IT Business Suite moves all its apps' data from one installation to another with one export and one import, which
+the suite's dashboard runs for every app; see the [suite's README](https://github.com/JSP-IT/jsp-business-suite#readme).
+In local mode there is nothing on the server to move: use a backup file instead.
+
+- `GET /api/suite/export` (admin) gives the export document: the shared plan without demo data and without anything
+  about sign-in (no subjects, roles or sessions). Plan settings that the demo filled in are exported as they were
+  before it.
+- `GET /api/suite/import` (admin) tells whether the app can take an import: `empty` is true when it has no planned or
+  actual payments and no scenarios besides the base plan (the settings, categories, users and demo data do not
+  count), `blocking` counts what it has, `demo` tells whether demo data is there and `importedFrom` is the id of the
+  export imported last.
+- `POST /api/suite/import` (admin) with `{"contract": 1, "exportId": "<uuid>", "document": {...}, "urlRewrites": [...]}`
+  (up to 64 MB) imports a document into an empty app in one transaction: it refuses an app that is not empty (409
+  `not_empty` with the counts), an unknown format or a newer version (400 `unsupported_format`) and any invalid
+  value or broken reference (400 `invalid_document` with the place in `detail`) before anything is written. It
+  removes the demo data as `DELETE /api/suite/demo` does, replaces the plan, and stores every record with its own id,
+  version and times, so the links to it keep working. The app stores no addresses of other apps, so `urlRewrites`
+  changes nothing here. It sends nothing to anyone.
+- **People** are matched by email address, without regard to case: the administrator who runs the import, and
+  anyone who has already signed in, keep their user. Everyone else gets a user with that email address and name,
+  deactivated if they were, with the lowest role (viewer) and no sign-in: single sign-on links them at their first
+  sign-in, by their verified email address, and gives them their role.
+
+The export document's `data` is the [backup format](docs/backup-format.md) without the personal settings, and every
+record also names the users who created and last changed it:
+
+```json
+{
+  "contract": 1,
+  "app": "cashflow-planner",
+  "format": "cashflow-planner-suite-export",
+  "formatVersion": 1,
+  "appVersion": "0.2.0",
+  "exportedAt": "2026-12-12T10:15:00.000Z",
+  "users": [{ "ref": "u1", "email": "maija@example.com", "name": "Maija Virtanen", "active": true, "prefs": {} }],
+  "data": {
+    "format": "cashflow-planner-backup",
+    "formatVersion": 1,
+    "settings": { "version": 3, "currency": "EUR", "companyName": "Esimerkki Oy", "...": "...", "createdBy": null, "updatedBy": "u1" },
+    "categories": [{ "id": "sales", "name": "Sales", "...": "...", "createdBy": null, "updatedBy": null }],
+    "scenarios": [{ "id": "base", "name": "Base plan", "...": "...", "createdBy": null, "updatedBy": null }],
+    "items": [{ "id": "3f0c2a9e-...", "name": "Rent", "...": "as in a backup", "createdBy": "u1", "updatedBy": "u1" }],
+    "actuals": []
+  },
+  "counts": { "categories": 1, "scenarios": 1, "items": 1, "actuals": 0 }
+}
+```
+
+- `users`: every user of the app except the demo's example people, with a `ref` (`u` and the local id) that
+  `createdBy` and `updatedBy` use, the email address in lower case, the name and whether the user is active.
+  `prefs` is always empty: the personal settings stay in each browser. `createdBy` and `updatedBy` are `null` when
+  nobody is known (the defaults are created by the app itself).
+- The records are in the order the app shows them in; the same plan always gives the same document apart from
+  `exportedAt`. Imported records keep their versions and their own creation and change times, which the dashboard's
+  feed uses.
+- The import validates `data` with the same code as a backup restore, so anything a backup may not hold is refused.
+
+### API
+
+The web page uses a small JSON API; every request needs the session cookie, and every change also the header
+`X-Requested-With: cashflow-planner`.
+
+| Request | Role | Purpose |
+|---|---|---|
+| `GET /api/config` | – | `{"mode":"local"}` or `{"mode":"server", ...}` |
+| `GET /api/auth/status` | – | The signed-in person and their role, or `null` |
+| `POST /api/auth/logout` | – | Ends the session; answers the provider's sign-out address |
+| `GET /api/data` | viewer | The shared plan and the version of each record |
+| `POST /api/changes` | editor | One change in one transaction: `{"put": {...}, "remove": {...}, "settings": {...}, "base": {"items:<id>": 3, "settings:default": 5}}` with the versions the change is based on. A stale version, or a change that would break the plan (a payment in a deleted category), answers 409 `conflict`; nothing is stored. Answers the new versions. |
+| `GET /api/backup` | viewer | The shared plan as a backup file |
+| `POST /api/backup` | admin | Replaces the shared plan with a backup |
+| `GET /healthz` | – | Health check |
+
+Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints
+(`/api/suite/...`, see above) are separate: they take the provider's bearer access token instead of the session
+cookie and need no `X-Requested-With` header.
+
 ## Deployment
 
-The application is a static site: `npm run build` (or a release archive) produces `index.html`, an `assets` folder,
+In local mode the application is a static site: `npm run build` (or a release archive) produces `index.html`, an `assets` folder,
 `sw.js`, `manifest.webmanifest` and `favicon.svg`. It uses relative paths and hash-based addresses (`#/forecast`),
 so it works from any folder or subpath and needs no rewrite rules. Serve it over **HTTPS**: browsers keep IndexedDB
 data per origin (scheme, host and port), so keep the same address once people use it, and service workers (offline
 use) need HTTPS except on `localhost`.
 
-**Docker** (unprivileged nginx with security headers and a health check at `/healthz`, see [nginx.conf](nginx.conf)):
+**Docker:** the image (`ghcr.io/jsp-it/cashflow-planner:<version>`, for `linux/amd64` and `linux/arm64`) runs a small
+Node.js server as an unprivileged user that serves the site with the same security headers as
+[nginx.conf](nginx.conf), works with a read-only root filesystem and has a health check (`/healthz`). Without
+settings it runs in local mode and stores nothing; for server mode see [Server mode](#server-mode).
 
 ```bash
 docker compose up -d --build            # http://localhost:8080
 docker build -t cashflow-planner . && docker run -d -p 8080:8080 --read-only --tmpfs /tmp cashflow-planner
 ```
-
-The image is published for `linux/amd64` and `linux/arm64` as `ghcr.io/jsp-it/cashflow-planner:<version>`.
 
 **nginx:** copy the files to the web root and use the headers from [nginx.conf](nginx.conf), in particular the
 Content-Security-Policy, and serve `index.html` and `sw.js` with `Cache-Control: no-cache` so that new versions
@@ -272,24 +559,30 @@ work, without the extra protection of the Content-Security-Policy header.
 
 ## Interoperability
 
-Cashflow Planner adopts areas 1, 3, 7, 8, 9 and 10 of the
+Cashflow Planner adopts areas 1, 3, 4, 7, 8, 9 and 10 of the
 [JSP-IT application interoperability standard](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/interoperability/README.md),
-version **1.0.0**. It is a browser app: there is no server, so it has **no API, no events or webhooks and no sign-in**
-yet, and areas 2 (REST APIs), 4 (OpenID Connect), 5 (events and webhooks) and 6 (idempotency) do not apply. A server
-mode that would add them is planned in
-[JSP-IT/jsp-business-suite#35](https://github.com/JSP-IT/jsp-business-suite/issues/35).
+version **1.0.0**, and in server mode the JSP-IT Business Suite
+[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) version 1
+(summary, feed, agenda, example data, export and import). Its server API is for its own web page and the suite
+endpoints; it offers **no public REST API under `/api/v1/`, no events or webhooks and no `Idempotency-Key`**, so
+areas 2 (REST APIs), 5 (events and webhooks) and 6 (idempotency) are not adopted. Adding the example data again
+replaces it, and the suite import is all or nothing, so both can be repeated safely.
 
 | Area | In Cashflow Planner | Tests |
 |---|---|---|
-| 1. Independent deployment | A static site with its own data store (IndexedDB in each browser); no settings, no other app or service needed; reads and writes other apps' files only through the documented contracts in [docs/integrations.md](docs/integrations.md); a `linux/amd64` and `linux/arm64` image and a release archive for any static web server. | The Docker smoke test and the arm64 build in CI; `e2e`: *keeps working offline after the first visit* |
-| 3. Identifiers | App id `cashflow-planner`; every record has a random UUID and a version; backups keep the ids. There is no installation id while the app has no server. | `test/storage.test.ts`: *round-trips all data exactly*, *stores changes and increases the version of changed records*, and the duplicate id case of *refuses %s* |
-| 7. Data import and export | The whole plan as a JSON backup (`format` `cashflow-planner-backup`, `formatVersion` 1, also written as `version`; see [docs/backup-format.md](docs/backup-format.md)), checked completely before anything is replaced; a newer format version is refused. CSV in each language's convention, with a byte order mark; the printed report for reading only. | `test/storage.test.ts` (*backups*: the round trip, every refused case, *writes the format version as formatVersion and version, and reads either*, *leaves the stored data unchanged when a backup is refused*), `test/csv.test.ts`, `test/samples.test.ts`; `e2e`: *exports a backup and restores it after deleting everything* |
-| 8. Finnish and English | Every page, message, CSV heading and the report in both languages; the page's `lang` follows the language. Money and percentages are formatted with the browser's locale data (`Intl.NumberFormat`): `1 234,50 €`, `€1,234.50`. Dates and month names are spelled out by the app, so every browser shows the same text. | `test/i18n.test.ts` (the same keys and placeholders in both languages), `test/money.test.ts` (*formatting*), `test/app.test.tsx`: *switches the language and keeps it*; `e2e`: the accessibility check in `en-GB` and `fi-FI` |
-| 9. Accessibility and user interface | The standard's target is WCAG 2.2 AA, in light and dark; keyboard operation of every page and chart, with a table view of each chart. | `e2e`: *has no accessibility violations* (axe-core with the WCAG 2.0 and 2.1 A and AA rules and the WCAG 2.2 AA rules, on every page, in both themes and languages), *works with the keyboard*; `test/app.test.tsx`: *moves between the periods of a chart with the keyboard* |
-| 10. Security, privacy and tenant isolation | One plan per browser, nothing sent anywhere, no third-party requests; a strict Content-Security-Policy and security headers; backups and CSV files are untrusted input: every field is checked, and CSV cells that a spreadsheet would run as a formula are protected. | `test/storage.test.ts`: *refuses %s*; `test/csv.test.ts`: *protects against spreadsheet formulas*; the CI checks that the build has no inline scripts or styles, and the security headers in the Docker smoke test |
+| 1. Independent deployment | Local mode: a static site with its own data store (IndexedDB in each browser), no settings, no other app or service needed. Server mode: its own SQLite database, its own host name and cookies (`cfp_`), secrets also from files (`OIDC_CLIENT_SECRET_FILE`); it calls no other app, and works fully without `SUITE_URL`. Other apps' files only through the documented contracts in [docs/integrations.md](docs/integrations.md). A `linux/amd64` and `linux/arm64` image with OCI labels, a release archive for any static web server, and running without a container (`npm start`). | The Docker smoke tests of both modes and the arm64 build in CI; `server/test/sso.test.ts`: *configuration and modes*; `e2e`: *keeps working offline after the first visit* |
+| 3. Identifiers | App id `cashflow-planner`; every record has a random UUID and a version; backups and the suite export keep the ids. There is no installation id yet. | `test/storage.test.ts`: *round-trips all data exactly*, *stores changes and increases the version of changed records*, and the duplicate id case of *refuses %s*; `server/test/data.test.ts`: *refuses a change based on an older version* |
+| 4. OpenID Connect (server mode) | The Business Suite contract: sign-in with the code flow, PKCE, `state` and `nonce`; linking by subject or verified email; the client roles `viewer`, `editor` and `admin`; sign-out at the provider with a loop guard; the settings names `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `PUBLIC_URL`, `SUITE_URL`. Any standard provider. Without `OIDC_ISSUER` the app is exactly the local-mode app. Tokens are never logged or sent to the browser. | `server/test/sso.test.ts` (with a stand-in provider: *runs the code flow with PKCE, state and nonce and starts a session*, *refuses a wrong, missing or reused state and invalid ID tokens*, *links by subject, by verified email or creates a user*, *goes straight to single sign-on, at most once a minute (loop guard)*, *is local mode without OIDC_ISSUER*); `test/server-mode.test.tsx`; `e2e/server.spec.ts` |
+| 7. Data import and export | The whole plan as a JSON backup (`format` `cashflow-planner-backup`, `formatVersion` 1, also written as `version`; see [docs/backup-format.md](docs/backup-format.md)), checked completely before anything is replaced; a newer format version is refused. In server mode administrators export the organisation's plan as `cashflow-planner-suite-export` version 1 and import it into an empty installation, all or nothing; a round trip gives the same document apart from `exportedAt`. CSV in each language's convention, with a byte order mark; the printed report for reading only. | `test/storage.test.ts` (*backups*: the round trip, every refused case, *writes the format version as formatVersion and version, and reads either*, *leaves the stored data unchanged when a backup is refused*), `test/csv.test.ts`, `test/samples.test.ts`; `server/test/suite-export.test.ts` (*round-trips: an import into another installation exports the same document*, *refuses an app with its own plan, and invalid or unsupported documents, before writing anything*); `server/test/data.test.ts`: *lets administrators restore a backup (moving a plan from a browser), all or nothing*; `e2e`: *exports a backup and restores it after deleting everything* |
+| 8. Finnish and English | Every page, message, CSV heading, the report and the suite's summary, feed and agenda texts in both languages; the page's `lang` follows the language. Money and percentages are formatted with the browser's locale data (`Intl.NumberFormat`): `1 234,50 €`, `€1,234.50`. Dates and month names are spelled out by the app, so every browser shows the same text. APIs use whole cents and `YYYY-MM-DD` dates. | `test/i18n.test.ts` (the same keys and placeholders in both languages), `test/money.test.ts` (*formatting*), `test/app.test.tsx`: *switches the language and keeps it*; `server/test/suite.test.ts`: *in both languages*; `e2e`: the accessibility checks in `en-GB` and `fi-FI` |
+| 9. Accessibility and user interface | The standard's target is WCAG 2.2 AA, in light and dark, in both modes; keyboard operation of every page and chart, with a table view of each chart. | `e2e`: *has no accessibility violations* (axe-core with the WCAG 2.0 and 2.1 A and AA rules and the WCAG 2.2 AA rules, on every page, in both themes and languages) and *has no accessibility violations in server mode* (as an administrator, as a viewer and signed out), *works with the keyboard*; `test/app.test.tsx`: *moves between the periods of a chart with the keyboard* |
+| 10. Security, privacy and tenant isolation | Local mode: one plan per browser, nothing sent anywhere. Server mode: one organisation per installation, roles checked on every request, `HttpOnly` `SameSite=Strict` session cookies, the `X-Requested-With` header against CSRF, `Cache-Control: no-store` on the API, only the name, email address and role of each person. Both: no third-party requests, a strict Content-Security-Policy and security headers; backups, changes and CSV files are untrusted input: every field is checked, and CSV cells that a spreadsheet would run as a formula are protected. | `test/storage.test.ts`: *refuses %s*; `test/csv.test.ts`: *protects against spreadsheet formulas*; `server/test/data.test.ts`: *lets editors and administrators change the plan, but not viewers or anyone without a session*, *checks every record as the backup restore does*; the CI checks that the build has no inline scripts or styles, and the security headers in the Docker smoke test |
+| Business Suite contract (server mode) | `GET /api/suite/summary`, `/feed`, `/agenda`, `GET`/`POST`/`DELETE /api/suite/demo`, `GET /api/suite/export`, `GET`/`POST /api/suite/import`, with the person's own access token. | `server/test/suite.test.ts`, `server/test/demo.test.ts`, `server/test/suite-export.test.ts`; the suite's end-to-end check |
 
-The automated accessibility check is not an audit. Cashflow Planner has not been tested together with another
-application; it exchanges files with Quotation Calculator and Expense Calculator by their documented formats.
+The automated accessibility check is not an audit. In server mode Cashflow Planner is tested together with JSP-IT
+Business Suite by the suite's end-to-end check (sign-in through the suite's Keycloak, the dashboard's summary, example
+data, export and import). It exchanges files with Quotation Calculator and Expense Calculator by their documented
+formats.
 
 ## Development
 
@@ -300,10 +593,19 @@ npm ci
 npm run dev          # development server with hot reload
 npm run lint         # ESLint
 npm run typecheck    # TypeScript
-npm test             # Vitest: money, dates, recurrence, forecast, scenarios, actuals, CSV, integrations, storage, backups and UI
-npm run build        # static site in dist/
-npm run test:e2e     # Playwright: keyboard use, offline, backups, imports, printing and axe accessibility checks
+npm test             # Vitest: money, dates, recurrence, forecast, scenarios, actuals, CSV, integrations, storage, backups, UI and server tests
+npm run build        # static site in dist/ and the server in server/dist/
+npm run test:e2e     # Playwright: keyboard use, offline, backups, imports, printing, server mode and axe accessibility checks
 npm run licenses     # licence check of production dependencies
+```
+
+To try server mode locally, build the site and start the server from source with your provider's settings; it
+serves `dist/` and the API on one port:
+
+```bash
+npm run build
+PUBLIC_URL=http://localhost:8080 OIDC_ISSUER=... OIDC_CLIENT_SECRET=... DATABASE_PATH=./data/cashflow-planner.db \
+  npm run dev:server
 ```
 
 The browser tests build the site and serve it with `vite preview` (port 4173, or `E2E_PORT`). They use Chromium from
@@ -317,14 +619,18 @@ Project layout:
 | `src/domain` | Data model, money and date arithmetic, defaults and the example company |
 | `src/forecast` | Recurrence, the forecast and the actual-vs-plan comparison: pure functions, no UI or storage |
 | `src/io` | CSV, JSON backups and the Quotation Calculator and Expense Calculator contracts |
-| `src/storage` | IndexedDB database and the application state |
+| `src/storage` | IndexedDB database, the server-mode storage and the application state |
+| `src/session.tsx`, `src/pages/SignInPage.tsx` | Mode detection, signed-in person and roles in the web page |
 | `src/components`, `src/pages` | React user interface and the SVG charts |
 | `src/i18n` | Finnish and English texts |
-| `test`, `e2e` | Unit and UI tests (Vitest), browser tests (Playwright) |
+| `server/src` | The server: settings, single sign-on, sessions, SQLite database, API and suite endpoints. It checks every record with the web page's own backup validation and builds the suite's figures with the same forecast. |
+| `test`, `e2e`, `server/test` | Unit and UI tests (Vitest), browser tests (Playwright), server tests with a stand-in OpenID Connect provider |
 | `scripts/screenshots.mjs` | Recreates the README screenshots and the sample files |
+| `scripts/server-screenshots.mjs` | Recreates the server-mode screenshots |
 
-The data layer is ready for a later server mode: the forecast does not know where the data comes from, every record
-has an id and a version, and the application state talks to storage through one interface (`src/storage/db.ts`).
+The forecast does not know where the data comes from, every record has an id and a version, and the application
+state talks to storage through one interface (`src/storage/db.ts`): IndexedDB in local mode, the server in server
+mode.
 
 ## What Cashflow Planner is not
 
@@ -333,6 +639,17 @@ it is **not accounting** or certified financial reporting, it does **not connect
 payments**. Check important decisions with your accountant.
 
 ## Security
+
+- **Local mode:** nothing leaves the device; the page makes no network requests apart from loading its own files
+  and asking `/api/config` once at start.
+- **Server mode:** single sign-on uses the authorization code flow with PKCE, `state` and `nonce`, and ID tokens are
+  checked for their signature, issuer, audience, expiry and nonce. Sessions use a random 256-bit token in an
+  `HttpOnly`, `SameSite=Strict` cookie (`Secure` by default in the image); only its SHA-256 hash is stored, and
+  sessions expire after inactivity and after a maximum age. Every change needs the `X-Requested-With` header on top
+  of the cookie, every role is checked on the server, and every record is validated with the backup validation. The
+  database file is created with `0600` permissions. API responses are `no-store`.
+- Both modes send a strict Content-Security-Policy without inline scripts or styles, `X-Frame-Options: DENY`,
+  `nosniff` and `Referrer-Policy: no-referrer`.
 
 See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how the application handles your data.
 

@@ -6,6 +6,46 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+An optional server mode for JSP-IT Business Suite. Without any settings the application is the same browser-only app
+as before.
+
+### Added
+
+- **Server mode**, switched on with `OIDC_ISSUER`: sign-in through OpenID Connect (for example the Keycloak of
+  JSP-IT Business Suite), and one plan stored on the server in SQLite and shared by the organisation. There is no
+  password sign-in.
+- **Roles** from the provider: `viewer` (read only, may export), `editor` (payments, scenarios, categories, imports
+  and plan settings) and `admin` (also restoring a backup that replaces the plan, the example company and deleting
+  all data). People without a role get no access.
+- **Personal settings** in server mode: the language, the scenario in use and the periods of the forecast stay in
+  each browser; everything else is shared.
+- **Working together:** every change is sent with the versions it is based on and stored in one transaction. When
+  someone else changed the plan in between, the change is refused and the latest plan is shown with a note. The plan
+  reloads when you come back to the tab; a change that cannot reach the server is sent again in order, and an ended
+  session offers to sign in again.
+- **JSP-IT Business Suite endpoints** (integration contract 1): `GET /api/suite/summary` (cash today, the lowest
+  balance ahead, payments and income of the next 7 days), `GET /api/suite/feed` (the day's payments, income, actual
+  payments, balance warnings and changes to the plan by person), `GET /api/suite/agenda` (payments, income, actual
+  payments and balance warnings for the suite's calendars), `GET`/`POST`/`DELETE /api/suite/demo` (the example
+  company as removable example data) and `GET /api/suite/export`, `GET`/`POST /api/suite/import` (the
+  `cashflow-planner-suite-export` format, version 1) for moving the plan to another installation.
+- Moving a plan from a browser to the server: export a backup in local mode and restore it in server mode as an
+  administrator.
+- Browser tests of server mode, with axe accessibility checks as an administrator, as a viewer and signed out, in
+  both themes and languages; server tests with a stand-in OpenID Connect provider.
+- Server-mode screenshots in the README, in light and dark.
+
+### Changed
+
+- The container image runs a small Node.js 24 server instead of nginx: unprivileged, works with a read-only root
+  filesystem, with a health check at `/healthz` and the same security headers. Without settings it runs in local
+  mode and stores nothing, so existing deployments keep working unchanged.
+- The web page asks `/api/config` once at start to learn the mode. The static site archives still work on any static
+  host, in local mode.
+- The service worker never handles the API or sign-in requests.
+
 ## [0.1.1] - 2026-12-11
 
 Conformance with version 1.0.0 of the JSP-IT application interoperability standard.
@@ -53,6 +93,7 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/cashflow-planner/releases/tag/v0.1.0

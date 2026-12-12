@@ -32,8 +32,10 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-CI runs the same steps, plus a dependency licence check, `npm audit`, a check that the build has no inline scripts
-or styles and that the offline copy lists every file, and a Docker smoke test.
+`npm run typecheck` and `npm test` also check the server workspace (`server/`), whose tests use a stand-in OpenID
+Connect provider and need no network. CI runs the same steps, plus a dependency licence check, `npm audit`, a check
+that the build has no inline scripts or styles and that the offline copy lists every file, and Docker smoke tests of
+local and server mode.
 
 ## Guidelines
 
