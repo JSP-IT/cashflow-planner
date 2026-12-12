@@ -1,0 +1,202 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newPlannedItem } from '../../src/domain/defaults.ts';
+import type { Actual, PlannedItem } from '../../src/domain/types.ts';
+import { loadConfig } from '../src/config.ts';
+import type { SharedData } from '../src/services/records.ts';
+import { as, CLIENT_ID, makeApp, PUBLIC_URL, serverConfig, type TestApp } from './helpers.ts';
+import { person, startProvider, type FakeProvider } from './oidc-provider.ts';
+
+let provider: FakeProvider;
+beforeAll(async () => {
+  provider = await startProvider();
+});
+afterAll(async () => {
+  await provider.close();
+});
+
+const TODAY = '2026-12-07';
+
+const get = (t: TestApp, url: string, token?: string, lang?: string) =>
+  t.app.inject({ method: 'GET', url, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(lang ? { 'accept-language': lang } : {}) } });
+
+/** Checks what the summary, the feed and the agenda have in common: tokens, roles and 404 without single sign-on. */
+async function checkAccess(path: string) {
+  const plain = await makeApp({ ...loadConfig({ NODE_ENV: 'test' }), clientDir: null });
+  expect((await get(plain, path, 'x')).statusCode).toBe(404);
+
+  const t = await makeApp(serverConfig(provider));
+  const noToken = await get(t, path);
+  expect(noToken.statusCode).toBe(401);
+  expect(noToken.headers['www-authenticate']).toBe('Bearer');
+  expect(noToken.headers['cache-control']).toBe('no-store');
+  const claims = person('sub-v', 'v@example.com', CLIENT_ID, 'viewer');
+  const now = Math.floor(Date.now() / 1000);
+  const invalid: Record<string, string> = {
+    garbage: 'not.a.token',
+    'unknown key': await provider.signWithUnknownKey(claims),
+    'wrong issuer': await provider.sign({ ...claims, iss: 'https://elsewhere.example.test' }),
+    'wrong audience': await provider.sign({ ...claims, aud: ['suite-portal', 'business-calendar'] }),
+    expired: await provider.sign({ ...claims, exp: now - 600, iat: now - 900 }),
+  };
+  for (const [name, token] of Object.entries(invalid)) {
+    const res = await get(t, path, token);
+    expect(res.statusCode, name).toBe(401);
+    expect(res.headers['www-authenticate'], name).toMatch(/^Bearer error="invalid_token"/);
+  }
+  // No role in this app (only in another one), and a deactivated user.
+  expect((await get(t, path, await provider.sign(person('sub-x', 'x@example.com', CLIENT_ID)))).statusCode).toBe(403);
+  const other = person('sub-y', 'y@example.com', CLIENT_ID);
+  other.resource_access = { 'business-calendar': { roles: ['admin'] } };
+  expect((await get(t, path, await provider.sign(other))).statusCode).toBe(403);
+  const ok = await get(t, path, await provider.sign({ ...claims, aud: ['suite-portal', CLIENT_ID] }));
+  expect(ok.statusCode, ok.body).toBe(200);
+  expect(ok.headers['cache-control']).toBe('no-store');
+  expect(t.db.prepare("SELECT role FROM users WHERE email = 'v@example.com'").get()).toEqual({ role: 'viewer' });
+  t.db.prepare("UPDATE users SET disabled = 1 WHERE email = 'v@example.com'").run();
+  expect((await get(t, path, await provider.sign(claims))).statusCode).toBe(403);
+}
+
+const plain = (fields: Partial<PlannedItem> & Pick<PlannedItem, 'name' | 'direction' | 'amount' | 'date'>) => newPlannedItem({ categoryId: null, ...fields });
+const MONTHLY = { frequency: 'monthly', interval: 1, until: '', count: 0, weekend: 'none' } as const;
+
+/**
+ * A plan from 1 December 2026 for 12 months with 10,000.00 in the bank and a buffer of 8,500.00: rent of 2,000.00 on
+ * the 7th of every month (today is the 7th), a sale of 1,000.00 on the 10th, and a tax payment of 9,000.00 in January.
+ * The balance falls below the buffer today and below zero on 15 January.
+ */
+async function plan(t: TestApp) {
+  const editor = await as(t, provider, 'editor');
+  const data = (await editor.get('/api/data')).json() as SharedData;
+  const settings = { ...data.settings, version: 2, openingBalance: 1_000_000, minimumBalance: 850_000, companyName: 'Example Ltd' };
+  const rent = plain({ name: 'Workshop rent', direction: 'out', amount: 200_000, date: '2026-12-07', recurrence: MONTHLY, categoryId: 'premises' });
+  const sale = plain({ name: 'Kitchen renovation', direction: 'in', amount: 100_000, date: '2026-12-10', categoryId: 'sales' });
+  const tax = plain({ name: 'Tax', direction: 'out', amount: 900_000, date: '2027-01-15' });
+  const res = await editor.post('/api/changes', { settings, put: { items: [rent, sale, tax] }, base: { 'settings:default': 1 } });
+  expect(res.statusCode, res.body).toBe(200);
+  return { editor, rent, sale, tax };
+}
+
+describe('suite summary', () => {
+  it('checks the bearer token and the role, and answers 404 without single sign-on', () => checkAccess('/api/suite/summary'));
+
+  it('shows the cash today, the lowest balance ahead with its date and the next seven days, in both languages', async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T09:00:00`));
+    const token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+    await plan(t);
+
+    const en = (await get(t, '/api/suite/summary', token, 'en-GB,en;q=0.8')).json();
+    expect(en).toEqual({
+      contract: 1,
+      app: 'cashflow-planner',
+      items: [
+        // 10,000 − 2,000 rent today: below the buffer of 8,500.
+        { id: 'balance_today', label: 'Cash today (EUR)', value: 8000, tone: 'warning', url: `${PUBLIC_URL}/#/` },
+        // Twelve rents, the sale and the tax: 10,000 − 24,000 + 1,000 − 9,000 on 7 November 2027.
+        { id: 'lowest_balance', label: 'Lowest balance ahead, 7 Nov 2027 (EUR)', value: -22000, tone: 'danger', url: `${PUBLIC_URL}/#/forecast` },
+        { id: 'payments_due', label: 'Payments in the next 7 days (EUR)', value: 2000, tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
+        { id: 'income_due', label: 'Income in the next 7 days (EUR)', value: 1000, tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
+      ],
+    });
+    const fi = (await get(t, '/api/suite/summary', token, 'fi')).json();
+    expect(fi.items.map((i: { label: string }) => i.label)).toEqual([
+      'Kassa tänään (EUR)',
+      'Pienin saldo jatkossa, 7.11.2027 (EUR)',
+      'Maksut seuraavan 7 päivän aikana (EUR)',
+      'Tulot seuraavan 7 päivän aikana (EUR)',
+    ]);
+    for (const item of fi.items) expect(item.id).toMatch(/^[a-z_]+$/);
+  });
+
+  it('shows only the cash when the plan has ended, and nothing before anyone has opened the app', async () => {
+    const t = await makeApp(serverConfig(provider), new Date('2028-03-01T09:00:00'));
+    const token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+    expect((await get(t, '/api/suite/summary', token)).json().items).toEqual([]);
+    await as(t, provider, 'viewer').then((c) => c.get('/api/data'));
+    t.db.prepare("UPDATE records SET data = json_set(data, '$.openingDate', '2026-12-01') WHERE kind = 'settings'").run();
+    const items = (await get(t, '/api/suite/summary', token)).json().items as { id: string; value: number; tone: string }[];
+    expect(items.map((i) => i.id)).toEqual(['balance_today', 'payments_due', 'income_due']);
+    expect(items[0]).toMatchObject({ value: 0, tone: 'neutral' });
+  });
+});
+
+describe('suite agenda', () => {
+  it('checks the bearer token and the role, and answers 404 without single sign-on', () => checkAccess(`/api/suite/agenda?from=${TODAY}&to=${TODAY}`));
+
+  it('refuses a missing or invalid range', async () => {
+    const t = await makeApp(serverConfig(provider));
+    const token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+    for (const query of ['', `?from=${TODAY}`, `?from=${TODAY}&to=2026-12-06`, `?from=${TODAY}&to=2027-03-09`, `?from=${TODAY}&to=${TODAY}&tz=Mars/Base`]) {
+      expect((await get(t, `/api/suite/agenda${query}`, token)).statusCode, query).toBe(400);
+    }
+    expect((await get(t, `/api/suite/agenda?from=${TODAY}&to=2027-03-08`, token)).statusCode).toBe(200);
+  });
+
+  it('lists the payments and income of the base plan by day, the actual payments and the balance warnings', async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T09:00:00`));
+    const { editor, rent, sale, tax } = await plan(t);
+    // Actual payments up to 6 December: the forecast uses them instead of the plan.
+    const now = new Date().toISOString();
+    const paid: Actual = { id: 'paid-1', version: 1, createdAt: now, updatedAt: now, date: '2026-12-03', name: 'Card terminal', direction: 'out', amount: 35_000, categoryId: 'purchases', notes: '', source: 'manual', sourceRef: '' };
+    const data = (await editor.get('/api/data')).json() as SharedData;
+    await editor.post('/api/changes', { settings: { ...data.settings, actualsThrough: '2026-12-06', version: 3 }, put: { actuals: [paid] }, base: { 'settings:default': 2 } });
+
+    const token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+    const res = await get(t, '/api/suite/agenda?from=2026-12-01&to=2027-01-31&tz=Europe/Helsinki', token);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json();
+    expect(body).toMatchObject({ contract: 1, app: 'cashflow-planner', from: '2026-12-01', to: '2027-01-31' });
+    expect(body.items).toEqual([
+      { id: 'actual:paid-1', kind: 'agenda', time: '2026-12-03T00:00:00+02:00', allDay: true, title: 'Paid: Card terminal', detail: '€350.00 · Purchases', tone: 'good', url: `${PUBLIC_URL}/#/actuals` },
+      { id: 'balance:low:2026-12-07', kind: 'agenda', time: '2026-12-07T00:00:00+02:00', allDay: true, title: 'Cash falls below the minimum balance', detail: 'Forecast balance at the end of the day €7,650.00', tone: 'warning', url: `${PUBLIC_URL}/#/forecast` },
+      { id: `payment:${rent.id}:2026-12-07`, kind: 'agenda', time: '2026-12-07T00:00:00+02:00', allDay: true, title: 'Payment due: Workshop rent', detail: '€2,000.00 · Rent and premises', tone: 'warning', url: `${PUBLIC_URL}/#/plan` },
+      { id: `payment:${sale.id}:2026-12-10`, kind: 'agenda', time: '2026-12-10T00:00:00+02:00', allDay: true, title: 'Income expected: Kitchen renovation', detail: '€1,000.00 · Sales', tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
+      { id: `payment:${rent.id}:2027-01-07`, kind: 'agenda', time: '2027-01-07T00:00:00+02:00', allDay: true, title: 'Payment due: Workshop rent', detail: '€2,000.00 · Rent and premises', tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
+      { id: 'balance:negative:2027-01-15', kind: 'agenda', time: '2027-01-15T00:00:00+02:00', allDay: true, title: 'Cash runs out: the balance turns negative', detail: 'Forecast balance at the end of the day -€2,350.00', tone: 'danger', url: `${PUBLIC_URL}/#/forecast` },
+      { id: `payment:${tax.id}:2027-01-15`, kind: 'agenda', time: '2027-01-15T00:00:00+02:00', allDay: true, title: 'Payment due: Tax', detail: '€9,000.00', tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
+    ]);
+    for (const item of body.items) expect(item.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
+
+    // In Finnish, and in another time zone. The names are the plan's own.
+    const fi = (await get(t, '/api/suite/agenda?from=2026-12-10&to=2026-12-10&tz=UTC', token, 'fi')).json();
+    expect(fi.items).toEqual([expect.objectContaining({ time: '2026-12-10T00:00:00+00:00', title: 'Tulo odotettavissa: Kitchen renovation', detail: expect.stringMatching(/^1\s000,00\s€ · Sales$/) })]);
+  });
+});
+
+describe('suite feed', () => {
+  it('checks the bearer token and the role, and answers 404 without single sign-on', () => checkAccess('/api/suite/feed'));
+
+  it('refuses an invalid date or time zone', async () => {
+    const t = await makeApp(serverConfig(provider));
+    const token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+    for (const query of ['?date=2026-02-30', '?date=tomorrow', '?date=2026-6-1', '?tz=Mars/Olympus_Mons', '?tz=', '?date=2026-12-07&tz=%2B02:00']) {
+      const res = await get(t, `/api/suite/feed${query}`, token);
+      expect(res.statusCode, query).toBe(400);
+      expect(res.json().error, query).toBe('validation');
+    }
+    const ok = await get(t, `/api/suite/feed?date=${TODAY}&tz=America/New_York`, token);
+    expect(ok.json()).toEqual({ contract: 1, app: 'cashflow-planner', date: TODAY, items: [] });
+  });
+
+  it("shows the day's payments and the changes of the plan during the day, grouped by person", async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T08:00:00`));
+    await plan(t);
+    t.clock.now = new Date(`${TODAY}T09:30:00`);
+    const admin = await as(t, provider, 'admin');
+    const extra = Array.from({ length: 4 }, (_, i) => plain({ name: `Invoice ${i + 1}`, direction: 'in', amount: 10_000, date: '2027-02-01' }));
+    expect((await admin.post('/api/changes', { put: { items: extra } })).statusCode).toBe(200);
+
+    const token = await provider.sign(person('sub-v', 'v@example.com', CLIENT_ID, 'viewer'));
+    const feed = (await get(t, `/api/suite/feed?date=${TODAY}&tz=Europe/Helsinki`, token)).json();
+    expect(feed.items.map((i: { id: string; title: string; detail?: string; time: string }) => [i.id.replace(/:[0-9a-f-]{36}:/, ':<id>:'), i.time, i.title, i.detail])).toEqual([
+      ['balance:low:2026-12-07', '2026-12-07T00:00:00+02:00', 'Cash falls below the minimum balance', 'Forecast balance at the end of the day €8,000.00'],
+      ['payment:<id>:2026-12-07', '2026-12-07T00:00:00+02:00', 'Payment due: Workshop rent', '€2,000.00 · Rent and premises'],
+      [expect.stringMatching(/^activity:items:\d+$/), '2026-12-07T08:00:00+02:00', 'Planned payments changed: Workshop rent, Kitchen renovation, Tax', 'By Test sub-editor'],
+      [expect.stringMatching(/^activity:settings:\d+$/), '2026-12-07T08:00:00+02:00', 'Plan settings changed', 'By Test sub-editor'],
+      [expect.stringMatching(/^activity:items:\d+$/), '2026-12-07T09:30:00+02:00', 'Planned payments changed: Invoice 1, Invoice 2, Invoice 3 and 1 more', 'By Test sub-admin'],
+    ]);
+    for (const item of feed.items) expect(item.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
+    // Another day shows that day's payments only.
+    const tenth = (await get(t, '/api/suite/feed?date=2026-12-10&tz=Europe/Helsinki', token, 'fi')).json();
+    expect(tenth.items.map((i: { title: string }) => i.title)).toEqual(['Tulo odotettavissa: Kitchen renovation']);
+  });
+});
