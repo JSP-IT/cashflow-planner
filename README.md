@@ -258,9 +258,11 @@ in SQLite and shared by everyone who may use the app. There is one plan per inst
 keep alternatives side by side. The container image does both: without `OIDC_ISSUER` it runs in local mode exactly as
 before, with `OIDC_ISSUER` it runs in server mode.
 
-The web page asks the server `GET /api/config` when it starts. A server in server mode answers
-`{"mode":"server"}`; anything else (a 404, a network error or a page that is not JSON, as on a static web host)
-means local mode, so the release archives keep working on any static host. Once a browser has used the app in server
+The web page asks the server `GET /api/config` when it starts (relative to the page). A server in server mode answers
+`{"mode":"server"}`; anything else means local mode. The build has a file `api/config` of its own that says
+`{"mode":"local"}`, so a static web host answers it too, also from a sub-folder, and the release archives keep
+working on any static host without a failed request in the browser's console. A 404, a network error or a page that
+is not JSON also means local mode. Once a browser has used the app in server
 mode, it shows "The server cannot be reached" with a **Try again** button when the server is down, instead of
 falling back to an empty local plan.
 
@@ -508,7 +510,9 @@ The web page uses a small JSON API; every request needs the session cookie, and 
 
 Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints
 (`/api/suite/...`, see above) are separate: they take the provider's bearer access token instead of the session
-cookie and need no `X-Requested-With` header.
+cookie and need no `X-Requested-With` header. They allow 600 requests a minute per client address and endpoint, and
+starting single sign-on and its callback 120 each; beyond that the server answers 429 with `Retry-After`. Behind a
+reverse proxy everyone shares the proxy's address, so these limits are for the whole organisation.
 
 ## Deployment
 

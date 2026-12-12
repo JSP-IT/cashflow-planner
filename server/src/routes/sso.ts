@@ -12,6 +12,7 @@ import { OidcUnavailableError, roleFromToken, safeNext, type Identity } from '..
 import { createSession, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
 import { dateInZone, daysBetween, isTimeZone, localDate, serverTimeZone } from '../services/dates.ts';
 import { addDemo, demoStatus, removeDemo, type DemoStatus } from '../services/demo.ts';
+import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../rate-limit.ts';
 import { MAX_AGENDA_DAYS, suiteAgendaItems, suiteFeedItems, suiteSummaryItems } from '../services/suite.ts';
 import { blockingCounts, EXPORT_FORMAT, EXPORT_FORMAT_VERSION, exportDocument, ImportError, importDocument, importedFrom, readImport } from '../services/suite-export.ts';
 import { isIsoDate, type Language } from '../shared.ts';
@@ -60,10 +61,14 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       .send(ssoErrorPage(error, pickLang(req.headers['accept-language'])));
   };
 
+  // Rate limits of the routes that check a sign-in or an access token (see rate-limit.ts).
+  const signIn = { config: { rateLimit: SIGN_IN_LIMIT } };
+  const suite = { config: { rateLimit: SUITE_LIMIT } };
+
   app.get('/auth/oidc/error.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(SSO_ERROR_CSS));
 
   /** Starts single sign-on: the authorization code flow with PKCE, state and nonce. */
-  app.get('/auth/oidc/login', async (req, reply) => {
+  app.get('/auth/oidc/login', signIn, async (req, reply) => {
     const pending = ctx.pendingLogins.begin(safeNext((req.query as { next?: unknown }).next));
     if (!pending) return errorPage(req, reply, 503, 'unavailable');
     let target: string;
@@ -77,7 +82,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /** Finishes single sign-on and starts a session for the linked user. */
-  app.get('/auth/oidc/callback', async (req, reply) => {
+  app.get('/auth/oidc/callback', signIn, async (req, reply) => {
     const cookies = [oidcCookie('', 0)];
     const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?') + 1) : '';
     const params = new URLSearchParams(query);
@@ -144,7 +149,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   };
 
   /** Numbers for the JSP-IT Business Suite dashboard, for a bearer access token of the provider. */
-  app.get('/api/suite/summary', async (req, reply) => {
+  app.get('/api/suite/summary', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     // Today in the app's own time zone: the plan's dates are the organisation's calendar days.
@@ -155,7 +160,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
    * The day's payments and income and the day's changes of the plan for the dashboard's feed:
    * `?date=YYYY-MM-DD&tz=<IANA zone>`, both optional.
    */
-  app.get('/api/suite/feed', async (req, reply) => {
+  app.get('/api/suite/feed', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     const q = feedQuery.parse(req.query);
@@ -169,7 +174,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
    * The payments, income and balance warnings of a range of days for the suite's calendars:
    * `?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>`. The same items as the feed's agenda items.
    */
-  app.get('/api/suite/agenda', async (req, reply) => {
+  app.get('/api/suite/agenda', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     const q = agendaQuery.parse(req.query);
@@ -181,7 +186,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   const demoAnswer = (demo: DemoStatus) => ({ contract: 1, app: APP_ID, demo });
 
   /** Whether the suite's example data is present, for anyone with a role. */
-  app.get('/api/suite/demo', async (req, reply) => {
+  app.get('/api/suite/demo', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
     return demoAnswer(demoStatus(ctx.db));
@@ -204,7 +209,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     };
 
     /** Adds a fresh set of example data (`?tz=<IANA zone>` for "today"), replacing earlier example data. */
-    scope.post('/api/suite/demo', async (req, reply) => {
+    scope.post('/api/suite/demo', suite, async (req, reply) => {
       const person = await admin(req, reply);
       if (!person) return reply;
       const q = demoQuery.parse(req.query);
@@ -219,7 +224,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     });
 
     /** Removes the example data and nothing else. */
-    scope.delete('/api/suite/demo', async (req, reply) => {
+    scope.delete('/api/suite/demo', suite, async (req, reply) => {
       const person = await admin(req, reply);
       if (!person) return reply;
       removeDemo(ctx.db, person.userId, ctx.now());
@@ -241,13 +246,13 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   };
 
   /** The export document: every own record (no demo data) and every user, as JSON. */
-  app.get('/api/suite/export', { onRequest: adminFirst }, async (req) => {
+  app.get('/api/suite/export', { ...suite, onRequest: adminFirst }, async (req) => {
     const { lang } = admins.get(req)!;
     return exportDocument(ctx.db, ctx.now(), () => ctx.records.ensureDefaults(lang));
   });
 
   /** Whether the app is empty enough for an import, and the export it was imported from last. */
-  app.get('/api/suite/import', { onRequest: adminFirst }, async () => {
+  app.get('/api/suite/import', { ...suite, onRequest: adminFirst }, async () => {
     const blocking = blockingCounts(ctx.db);
     return {
       contract: 1,
@@ -261,7 +266,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   });
 
   /** Imports an export document into an empty app, all or nothing. */
-  app.post('/api/suite/import', { onRequest: adminFirst, bodyLimit: IMPORT_BODY_LIMIT }, async (req, reply) => {
+  app.post('/api/suite/import', { ...suite, onRequest: adminFirst, bodyLimit: IMPORT_BODY_LIMIT }, async (req, reply) => {
     const person = admins.get(req)!;
     try {
       // Refused early when not empty, then everything is checked before anything is written.

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { roleFromToken, safeNext, type Identity } from '../src/auth/oidc.ts';
 import { ROLES, SESSION_COOKIE } from '../src/auth/sessions.ts';
 import { SIGNED_OUT_COOKIE, SSO_AUTO_COOKIE } from '../src/routes/auth.ts';
 import { OIDC_COOKIE } from '../src/routes/sso.ts';
+import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../src/rate-limit.ts';
 import { CLIENT_ID, Client, PUBLIC_URL, SUITE_URL, cookieOf, makeApp, serverConfig, signIn, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider } from './oidc-provider.ts';
 
@@ -247,6 +248,29 @@ describe('single sign-on', () => {
     expect(stateCookie).toMatch(/; Secure$/);
   });
 
+  it('limits the rate of sign-ins per client address', async () => {
+    const start = () => t.app.inject({ method: 'GET', url: '/auth/oidc/login?next=/', remoteAddress: '192.0.2.10' });
+    for (let i = 0; i < SIGN_IN_LIMIT.max; i++) expect((await start()).statusCode).toBe(303);
+    const limited = await start();
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toMatchObject({ error: 'rate_limited' });
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    // The callback counts on its own, and another address is not limited.
+    expect((await t.app.inject({ method: 'GET', url: '/auth/oidc/callback?state=x', remoteAddress: '192.0.2.10' })).statusCode).toBe(400);
+    expect((await t.app.inject({ method: 'GET', url: '/auth/oidc/login?next=/', remoteAddress: '192.0.2.11' })).statusCode).toBe(303);
+  });
+
+  it('limits the rate of the suite endpoints per client address', async () => {
+    const summary = () => t.app.inject({ method: 'GET', url: '/api/suite/summary', remoteAddress: '192.0.2.20' });
+    for (let i = 0; i < SUITE_LIMIT.max; i++) expect((await summary()).statusCode).toBe(401);
+    const limited = await summary();
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toMatchObject({ error: 'rate_limited' });
+    expect(limited.headers['cache-control']).toBe('no-store');
+    // Each route counts on its own.
+    expect((await t.app.inject({ method: 'GET', url: '/api/suite/feed', remoteAddress: '192.0.2.20' })).statusCode).toBe(401);
+  });
+
   it('has no password sign-in or setup page', async () => {
     const anon = new Client(t.app);
     expect((await anon.post('/api/auth/login', { email: 'a@example.com', password: 'secret secret' })).statusCode).toBe(401);
@@ -278,6 +302,22 @@ describe('configuration and modes', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     const plain = await makeApp(serverConfig(provider, { OIDC_PROVIDER_NAME: '', SUITE_URL: '' }));
     expect((await plain.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'server' });
+  });
+
+  it('answers /api/config itself, not with the build file for static hosts', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cfp-client-'));
+    try {
+      writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Cashflow Planner</title>');
+      mkdirSync(join(dir, 'api'));
+      writeFileSync(join(dir, 'api', 'config'), '{"mode":"local"}\n');
+      const server = await makeApp({ ...serverConfig(provider), clientDir: dir });
+      expect((await server.app.inject({ method: 'GET', url: '/api/config' })).json()).toMatchObject({ mode: 'server' });
+      expect((await server.app.inject({ method: 'GET', url: '/' })).body).toContain('Cashflow Planner');
+      const local = await makeApp({ ...loadConfig({ NODE_ENV: 'test' }), clientDir: dir });
+      expect((await local.app.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ mode: 'local' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('builds the redirect URIs from PUBLIC_URL and reads the secret from a file', () => {

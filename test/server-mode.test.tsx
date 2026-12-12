@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { baseScenario, defaultCategories, defaultSettings, newPlannedItem, sharedSettings } from '../src/domain/defaults';
-import { browser, SERVER_MODE_KEY, type Role } from '../src/session';
+import { browser, CONFIG_URL, detectServerMode, SERVER_MODE_KEY, type Role } from '../src/session';
 import { Database } from '../src/storage/db';
 import { PREFS_KEY } from '../src/storage/remote';
 import { AppStore } from '../src/storage/store';
@@ -41,7 +41,7 @@ function server(answer: (method: string, url: string, body: unknown) => Answer |
     const method = init?.method ?? 'GET';
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url, body });
-    const a = (url === '/api/config' ? { body: { mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test' } } : answer(method, url, body)) ?? {
+    const a = (url === CONFIG_URL ? { body: { mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test' } } : answer(method, url, body)) ?? {
       status: 404,
       body: { error: 'not_found' },
     };
@@ -238,6 +238,15 @@ describe('local mode', () => {
     expect(screen.getByText('Saved on this device')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Load the example company' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(SERVER_MODE_KEY)).toBeNull();
+  });
+
+  it('is used on a static host that serves the build file api/config, asked relative to the page', async () => {
+    localStorage.setItem(SERVER_MODE_KEY, '1');
+    const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{"mode":"local"}\n', { status: 200 }));
+    await expect(detectServerMode()).resolves.toBeNull();
+    expect(fetch.mock.calls[0]![0]).toBe(CONFIG_URL);
+    expect(CONFIG_URL).toBe('./api/config');
     expect(localStorage.getItem(SERVER_MODE_KEY)).toBeNull();
   });
 });

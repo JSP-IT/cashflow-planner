@@ -13,6 +13,7 @@ import { CSRF_HEADER, CSRF_VALUE, HttpError, parseCookies, type AppContext } fro
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerDataRoutes } from './routes/data.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
+import { registerRateLimit } from './rate-limit.ts';
 import { RecordStore } from './services/records.ts';
 
 export interface AppDeps {
@@ -79,7 +80,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/healthz', async () => ({ status: 'ok' }));
 
-  /** Tells the web client which mode it runs in. A static host answers 404, which the client takes as local mode. */
+  /**
+   * Tells the web client which mode it runs in. On a plain static host the build's own file api/config answers
+   * local mode instead (a host without it answers 404, which the client also takes as local mode).
+   */
   app.get('/api/config', async () =>
     serverMode
       ? {
@@ -122,6 +126,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       if (write && !req.user && pathOf(req.url) !== '/api/auth/logout') throw new HttpError(401, 'Authentication required', 'unauthenticated');
     });
 
+    await registerRateLimit(app);
     await registerAuthRoutes(app, ctx);
     await registerSsoRoutes(app, ctx);
     await registerDataRoutes(app, ctx);
@@ -135,6 +140,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await app.register(fastifyStatic, {
       root: config.clientDir,
       wildcard: false,
+      // The build's api/config answers local mode on a plain static host; here the route above answers instead.
+      globIgnore: ['api/**'],
       index: false,
       cacheControl: false,
       setHeaders: (reply, path) => {

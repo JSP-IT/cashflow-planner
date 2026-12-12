@@ -76,15 +76,22 @@ function remember(server: boolean): void {
 }
 
 /**
- * Asks the app's own server whether it runs in server mode. A static web server answers 404 or an HTML page: local
- * mode (null). When the request does not reach any server, the page runs offline from the browser's cache: that is
+ * Where the page asks for its mode, relative to the page. The server answers it in both modes. The build has a file
+ * of its own there that says local mode, so a plain static host answers too, also from a sub-folder, and the browser
+ * logs no failed request.
+ */
+export const CONFIG_URL = './api/config';
+
+/**
+ * Asks the app's own server whether it runs in server mode. A static web server answers with the build's file, 404 or
+ * an HTML page: local mode (null). When the request does not reach any server, the page runs offline from the browser's cache: that is
  * local mode too, unless this browser has used the app in server mode, when the server is just not reachable (the
  * application must not start an empty plan in the browser then), which throws a RemoteError.
  */
 export async function detectServerMode(): Promise<ServerConfig | null> {
   let res: Response;
   try {
-    res = await fetch('/api/config', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+    res = await fetch(CONFIG_URL, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
   } catch {
     if (remembered()) throw new RemoteError(0, 'network', 'The server cannot be reached');
     return null;

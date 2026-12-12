@@ -31,6 +31,10 @@ as before.
   payments and balance warnings for the suite's calendars), `GET`/`POST`/`DELETE /api/suite/demo` (the example
   company as removable example data) and `GET /api/suite/export`, `GET`/`POST /api/suite/import` (the
   `cashflow-planner-suite-export` format, version 1) for moving the plan to another installation.
+- **Rate limits** on single sign-on (120 requests a minute per client address for starting it and for the callback)
+  and on the JSP-IT Business Suite endpoints (600 a minute per client address and endpoint), answered with 429 and
+  `Retry-After`. Behind the suite's reverse proxy everyone shares one address, so the limits are sized for a whole
+  organisation.
 - Moving a plan from a browser to the server: export a backup in local mode and restore it in server mode as an
   administrator.
 - Browser tests of server mode, with axe accessibility checks as an administrator, as a viewer and signed out, in
@@ -42,8 +46,9 @@ as before.
 - The container image runs a small Node.js 24 server instead of nginx: unprivileged, works with a read-only root
   filesystem, with a health check at `/healthz` and the same security headers. Without settings it runs in local
   mode and stores nothing, so existing deployments keep working unchanged.
-- The web page asks `/api/config` once at start to learn the mode. The static site archives still work on any static
-  host, in local mode.
+- The web page asks `api/config`, relative to the page, once at start to learn the mode. The build has a file there
+  that says local mode, so the static site archives still work on any static host, also in a sub-folder, in local
+  mode and without a failed request in the browser's console.
 - The service worker never handles the API or sign-in requests.
 
 ## [0.1.1] - 2026-12-11

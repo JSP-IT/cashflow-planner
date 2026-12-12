@@ -27,8 +27,8 @@ validating it.
 
 - **Local mode (the default): no server, no accounts, no external services.** The application is a static web page.
   The plan, payments, scenarios and settings are stored only in the browser's IndexedDB on the user's device. The
-  application makes no network requests apart from loading its own files and asking the site's `/api/config` once at
-  start whether it runs in server mode; there is no telemetry and no analytics.
+  application makes no network requests apart from loading its own files and asking the site's `api/config` once at
+  start whether it runs in server mode (on a static host that is a file of the build, which says local mode); there is no telemetry and no analytics.
 - **Server mode (optional):** the plan is stored on the organisation's own server in SQLite and shared by everyone
   who may sign in. It is sent only between the browser and that server; the server talks only to the configured
   single sign-on provider.
@@ -45,6 +45,10 @@ validating it.
     `Authorization` header, which browsers never add by themselves; demo data, export and import need the `admin`
     role. Demo users have `.invalid` email addresses, no single sign-on subject and are deactivated, so nobody can
     sign in as them or be linked to them.
+  - Starting single sign-on and its callback (120 requests a minute) and each suite endpoint (600 a minute) are
+    rate-limited per client address and answer 429 with `Retry-After` beyond that, so a flood cannot tie up the
+    server or the provider. Behind a reverse proxy everyone shares the proxy's address, so the limits are sized for a
+    whole organisation.
   - The suite export holds the shared plan and each user's email address, name and whether they are active, never
     their provider subject, role, sessions or tokens. An import is validated completely with the backup restore's
     code before anything is written, and runs in one transaction; it is refused when the app already has its own

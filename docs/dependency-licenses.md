@@ -19,14 +19,14 @@ reviewed for v0.2.0:
 
 | License | Packages | Compatible with MIT distribution |
 |---|---|---|
-| MIT | Fastify 5 and its parts (fastify, @fastify/static, @fastify/send, find-my-way, avvio, fast-json-stringify, ajv, pino and others), openid-client, oauth4webapi, jose, zod | Yes |
+| MIT | Fastify 5 and its parts (fastify, @fastify/static, @fastify/rate-limit, toad-cache, @fastify/send, find-my-way, avvio, fast-json-stringify, ajv, pino and others), openid-client, oauth4webapi, jose, zod | Yes |
 | BSD-3-Clause | fast-uri, light-my-request, secure-json-parse and others | Yes (permissive; keep the notices) |
 | ISC | fastq, inherits, setprototypeof, split2, semver and others | Yes (permissive, MIT-equivalent) |
 | BlueOak-1.0.0 | glob, minimatch, path-scurry, lru-cache, minipass and others (used by @fastify/static) | Yes (permissive) |
 
 The database is SQLite through Node.js's built-in `node:sqlite` module (SQLite is in the public domain), so the
-image contains no native add-ons. Together with the web application, `npm run licenses` counts 86 production
-packages for v0.2.0: 68 MIT, 6 BSD-3-Clause, 6 ISC and 6 BlueOak-1.0.0.
+image contains no native add-ons. Together with the web application, `npm run licenses` counts 88 production
+packages for v0.2.0: 70 MIT, 6 BSD-3-Clause, 6 ISC and 6 BlueOak-1.0.0.
 
 There are no copyleft (GPL, LGPL, AGPL, MPL) or unknown licenses among the distributed dependencies.
 
