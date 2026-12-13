@@ -1,0 +1,9 @@
+﻿Name,Category,Type,Amount,Period,Payment month,VAT %,Amount includes VAT,Percent of revenue,Included,Notes
+Workshop rent,Premises,fixed,2250,monthly,1,25.5,yes,,yes,New lease from January
+Business insurance,Insurance and fees,fixed,1450,annual,3,0,no,,yes,
+Van leasing,Vehicles,fixed,890,monthly,1,25.5,yes,,yes,
+Loan repayment,Financing,fixed,2400,quarterly,3,0,no,,yes,
+Card payment fees,Fees,variable,,,,0,no,1.2,yes,
+Materials,Materials,variable,,,,0,no,31,yes,
+Marketing,Marketing,fixed,300,monthly,1,25.5,no,,yes,Back in the spring
+Cleaning,Services,fixed,180,monthly,1,25.5,no,,yes,

@@ -119,6 +119,11 @@ export function formatPercent(basisPoints: number, language: Language, signed = 
   );
 }
 
+/** A rate in millionths with up to four decimals of a percent, such as a VAT rate: 255000 is "25,5 %" or "25.5%". */
+export function formatRate(millionths: number, language: Language): string {
+  return numberFormat(language, { style: 'percent', maximumFractionDigits: 4 }).format(exact(millionths, 6));
+}
+
 /** The percentage as typed in an input field: "-12,5" or "-12.5". */
 export function formatPercentInput(basisPoints: number, language: Language): string {
   const abs = Math.abs(basisPoints);

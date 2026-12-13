@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
@@ -137,6 +139,55 @@ describe('application', () => {
     const saved = await (await Database.open('ui', factory)).load();
     expect(saved?.items).toHaveLength(18);
     expect(saved?.scenarios).toHaveLength(4);
+  });
+
+  it('imports Expense Calculator’s costs with a preview, and updates them from a newer file', async () => {
+    const user = await start();
+    const upload = async (dialog: HTMLElement, file: string) =>
+      user.upload(within(dialog).getByLabelText('CSV file'), new File([readFileSync(resolve('samples', file), 'utf8')], file, { type: 'text/csv' }));
+    await user.click(screen.getByRole('link', { name: 'Plan' }));
+    await user.click(await screen.findByRole('button', { name: 'From Expense Calculator' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Import from Expense Calculator' });
+    expect(within(dialog).getByRole('button', { name: 'Import and update (0)' })).toBeDisabled();
+    await upload(dialog, 'expense-calculator-en.csv');
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(
+      'Expense Calculator’s expense CSV, English column names. Rows: 8. New payments: 5. Updated: 0. Unchanged: 0. Not imported: 3.',
+    );
+    let table = within(dialog).getByRole('table', { name: 'Payments from the file' });
+    expect(within(table).getAllByRole('row')).toHaveLength(6);
+    const accounting = within(table).getByRole('row', { name: /Accounting/ });
+    for (const text of ['Line 4', '€527.10', 'Monthly', '1 Mar 2026', 'Services (new category)', '25.5% VAT added to €420.00', 'New']) expect(accounting).toHaveTextContent(text);
+    expect(within(table).getByRole('row', { name: /Loan repayment/ })).toHaveTextContent('Quarterly');
+    expect(within(dialog).getByText('Marketing (line 9): excluded in Expense Calculator')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Import and update (5)' }));
+    expect(await screen.findByText('Imported from Expense Calculator: 5 new, 0 updated, 0 removed.')).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: /Accounting/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'From Expense Calculator' }));
+    dialog = await screen.findByRole('dialog', { name: 'Import from Expense Calculator' });
+    await upload(dialog, 'expense-calculator-updated-en.csv');
+    table = await within(dialog).findByRole('table', { name: 'Payments from the file' });
+    const rent = within(table).getByRole('row', { name: /Workshop rent/ });
+    expect(rent).toHaveTextContent('€2,250.00was €2,150.00');
+    expect(rent).toHaveTextContent('Updated: amount, notes');
+    expect(within(table).getByRole('row', { name: /Business insurance/ })).toHaveTextContent('Unchanged');
+    expect(within(dialog).getByText('Accounting: not in the file')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Import and update (4)' })).toBeEnabled();
+    await user.click(within(dialog).getByLabelText('Remove these payments from the plan (1)'));
+    await user.click(within(dialog).getByRole('button', { name: 'Import and update (5)' }));
+    expect(await screen.findByText('Imported from Expense Calculator: 2 new, 2 updated, 1 removed.')).toBeInTheDocument();
+    expect(screen.queryByRole('rowheader', { name: /Accounting/ })).not.toBeInTheDocument();
+
+    await stores[0]!.flush();
+    const saved = await (await Database.open('ui', factory)).load();
+    expect(saved?.items.map((i) => [i.name, i.amount, i.version]).sort()).toEqual([
+      ['Business insurance', 145_000, 1],
+      ['Cleaning', 22_590, 1],
+      ['Loan repayment', 240_000, 2],
+      ['Marketing', 37_650, 1],
+      ['Van leasing', 89_000, 1],
+      ['Workshop rent', 225_000, 2],
+    ]);
   });
 
   it('switches the language and keeps it', async () => {

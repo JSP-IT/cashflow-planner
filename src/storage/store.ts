@@ -227,6 +227,32 @@ export class AppStore {
     );
   }
 
+  /**
+   * Adds, changes and removes planned items in one change, for example when a file is imported again: in server mode
+   * all of it is stored, or none of it.
+   */
+  mergeItems(added: PlannedItem[], updated: PlannedItem[], removed: readonly string[] = []): void {
+    const gone = new Set(removed.filter((id) => this.data.items.some((x) => x.id === id)));
+    if (this.data.items.length - gone.size + added.length > LIMITS.items) throw new LimitError('items');
+    const now = nowIso();
+    const changed = new Map<string, PlannedItem>();
+    for (const item of updated) {
+      const existing = this.data.items.find((x) => x.id === item.id);
+      if (existing && !gone.has(item.id)) changed.set(item.id, touched({ ...item, version: existing.version, createdAt: existing.createdAt }, now));
+    }
+    const scenarios = this.data.scenarios
+      .filter((s) => s.excludedItemIds.some((id) => gone.has(id)))
+      .map((s) => touched({ ...s, excludedItemIds: s.excludedItemIds.filter((id) => !gone.has(id)) }, now));
+    this.commit(
+      {
+        ...this.data,
+        items: [...this.data.items.filter((x) => !gone.has(x.id)).map((x) => changed.get(x.id) ?? x), ...added],
+        scenarios: this.data.scenarios.map((s) => scenarios.find((x) => x.id === s.id) ?? s),
+      },
+      { remove: { items: [...gone] }, put: { items: [...changed.values(), ...added], scenarios } },
+    );
+  }
+
   deleteItem(id: string): void {
     const scenarios = this.data.scenarios.filter((s) => s.excludedItemIds.includes(id)).map((s) => touched({ ...s, excludedItemIds: s.excludedItemIds.filter((x) => x !== id) }));
     this.commit(

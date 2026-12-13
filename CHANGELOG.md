@@ -6,6 +6,40 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+Importing Expense Calculator's costs again updates them instead of adding them twice.
+
+### Added
+
+- **Importing from Expense Calculator again** updates the payments that earlier imports created, matched by their
+  source and the expense's name in any case, in one change (in server mode, all of it or none of it). The file decides
+  the name, amount, schedule, category and notes; the plan keeps the day of the month, the weekend rule, the end, the
+  scenario and the scenarios that leave the payment out. Payments entered by hand are never changed, even with the
+  same name. Payments imported by earlier versions are matched too.
+- **Expenses no longer in the file** (deleted, renamed, now variable or excluded) are listed with the reason and kept,
+  unless the person ticks *Remove these payments from the plan*.
+- **A preview table** of the import: for every expense the amount paid (and the earlier amount), how often it repeats,
+  the first payment (and the earlier one), the category (new categories marked), how its VAT was handled (added, included,
+  as written or none) and whether it becomes a new payment, updates one (and what changes) or is unchanged, with
+  its line number. The file is recognised by its columns, and its language is shown.
+- Expense Calculator's example categories (Premises, Personnel, Financing, Materials, in English and Finnish) go to
+  the plan's matching default categories instead of new ones.
+- A second expense with the same name as an earlier line is skipped and listed, so that importing again stays
+  unambiguous.
+- `samples/expense-calculator-updated-en.csv`: the example costs a few months later, to try importing again.
+- A README section *Importing from Expense Calculator*; the rules in `docs/integrations.md`.
+- Tests of both file formats, importing again, removing, invalid rows with line numbers, VAT variants, formula-like
+  values, the size and row limits, the one-change save in the browser and in server mode, and browser tests with axe
+  checks of the preview in both themes and languages.
+
+### Changed
+
+- The option *Replace earlier imports from Expense Calculator* is gone: importing again updates them instead.
+- *Day of the month* applies to new payments; payments imported earlier keep their own day.
+- A file larger than 2 MB is refused before it is read.
+- Control characters are removed from the names, categories and notes of the file.
+
 ## [0.3.0] - 2026-12-13
 
 The JSP-IT Business Suite's notifications and suite bar in server mode. Local mode is unchanged.
@@ -126,7 +160,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.0...v0.1.1

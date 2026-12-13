@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { formatMoney, parseDecimal } from '../domain/money';
-import { BASE_SCENARIO_ID, type Actual, type PlannedItem } from '../domain/types';
+import { formatMoney, formatRate, parseDecimal } from '../domain/money';
+import { BASE_SCENARIO_ID, LIMITS, type Actual, type PlannedItem } from '../domain/types';
 import {
   CsvFormatError,
+  MAX_CSV_BYTES,
   createImportedCategories,
   importActualsCsv,
   importItemsCsv,
@@ -10,7 +11,7 @@ import {
   type ImportResult,
   type RowProblem,
 } from '../io/csv';
-import { importExpenseCalculatorCsv, type ExpenseImportResult } from '../io/expense-calculator';
+import { importExpenseCalculatorCsv, type ExpenseImportResult, type ExpenseRow } from '../io/expense-calculator';
 import { readText } from '../io/files';
 import { QuotationFileError, parseQuotationExport, quotationItems, type Quotation } from '../io/quotation-calculator';
 import { useI18n, type Translate } from '../i18n';
@@ -23,7 +24,20 @@ import { Field } from './ui';
 
 const MAX_LISTED = 20;
 
-function FileField({ label, accept, onText }: { label: string; accept: string; onText: (text: string, name: string) => void }) {
+function FileField({
+  label,
+  accept,
+  onText,
+  maxBytes,
+  onTooLarge,
+}: {
+  label: string;
+  accept: string;
+  onText: (text: string, name: string) => void;
+  /** A larger file is refused without reading it. */
+  maxBytes?: number;
+  onTooLarge?: () => void;
+}) {
   return (
     <Field label={label}>
       {(p) => (
@@ -34,7 +48,9 @@ function FileField({ label, accept, onText }: { label: string; accept: string; o
           data-autofocus
           onChange={async (e) => {
             const file = e.target.files?.[0];
-            if (file) onText(await readText(file), file.name);
+            if (!file) return;
+            if (maxBytes !== undefined && file.size > maxBytes) onTooLarge?.();
+            else onText(await readText(file), file.name);
           }}
         />
       )}
@@ -165,7 +181,10 @@ export function CsvImportDialog({ kind, onClose }: { kind: 'items' | 'actuals'; 
   );
 }
 
-/** Fixed expenses of Expense Calculator's CSV as recurring payments. */
+/**
+ * Fixed expenses of Expense Calculator's CSV as recurring payments. A file imported again updates the payments that
+ * earlier imports created; payments entered by hand are never changed.
+ */
 export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
   const { t, language } = useI18n();
   const store = useStore();
@@ -175,8 +194,7 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   const [day, setDay] = useState('1');
   const [addVat, setAddVat] = useState(true);
-  const [replace, setReplace] = useState(false);
-  const earlier = data.items.filter((i) => i.source === 'expense-calculator');
+  const [remove, setRemove] = useState(false);
   const dayOfMonth = parseDecimal(day, 0);
   const dayError = dayOfMonth === null || dayOfMonth < 1 || dayOfMonth > 31 ? t('error.day') : undefined;
 
@@ -184,21 +202,36 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
   let parseError = error;
   if (text !== null && !dayError) {
     try {
-      result = importExpenseCalculatorCsv(text, { openingDate: data.settings.openingDate, dayOfMonth: dayOfMonth!, addVat, categories: data.categories }, language);
+      result = importExpenseCalculatorCsv(
+        text,
+        { openingDate: data.settings.openingDate, dayOfMonth: dayOfMonth!, addVat, categories: data.categories, items: data.items },
+        language,
+      );
     } catch (e) {
-      parseError = csvError(e, t);
+      if (e instanceof CsvFormatError && e.code === 'missingColumn') parseError = t('expense.error.missingColumn', { column: e.column });
+      else parseError = csvError(e, t);
     }
   }
+  const rows = result?.rows ?? [];
+  const created = rows.filter((r) => r.action === 'create');
+  const updated = rows.filter((r) => r.action === 'update');
+  const unchanged = rows.filter((r) => r.action === 'unchanged');
+  const removing = remove && result ? result.stale : [];
+  const changes = created.length + updated.length + removing.length;
 
   const run = () => {
-    if (!result || result.rows.length === 0) return;
+    if (!result || changes === 0) return;
+    // Checked before anything is saved, so that no categories are created for payments that cannot be added.
+    if (data.items.length - removing.length + created.length > LIMITS.items) {
+      toast(t('plan.limit'), 'error');
+      return;
+    }
     try {
       const { categories, ids } = createImportedCategories(result.newCategories);
       store.addCategories(categories);
-      const rows = withCategoryIds(result.rows, ids);
-      if (replace) for (const item of earlier) store.deleteItem(item.id);
-      store.importItems(rows);
-      toast(t('expense.imported', { count: rows.length }));
+      const item = (r: ExpenseRow) => r.item;
+      store.mergeItems(withCategoryIds(created.map(item), ids), withCategoryIds(updated.map(item), ids), removing.map((s) => s.item.id));
+      toast(t('expense.imported', { created: created.length, updated: updated.length, removed: removing.length }));
       onClose();
     } catch (e) {
       if (e instanceof LimitError) toast(t('plan.limit'), 'error');
@@ -207,19 +240,40 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
   };
 
   const money = (v: number) => formatMoney(v, data.settings.currency, language);
+  const categoryText = (r: ExpenseRow) => {
+    if (r.newCategory) return t('expense.newCategory', { name: r.categoryName });
+    return data.categories.find((c) => c.id === r.item.categoryId)?.name ?? t('expense.noCategory');
+  };
+  const vatText = (r: ExpenseRow) => {
+    const rate = formatRate(r.vatRate, language);
+    if (r.vat === 'added') return t('expense.vatAdded', { rate, amount: money(r.fileAmount) });
+    if (r.vat === 'included') return t('expense.vatIncluded', { rate });
+    if (r.vat === 'asWritten') return t('expense.vatAsWritten', { rate });
+    return t('expense.vatNone');
+  };
+  const resultText = (r: ExpenseRow) => {
+    if (r.action === 'update') return t('expense.action.update', { changes: r.changes.map((c) => t(`expense.change.${c}`)).join(', ') });
+    return t(`expense.action.${r.action}`);
+  };
   return (
     <Modal
       title={t('expense.title')}
       onClose={onClose}
       wide
-      footer={<ImportFooter onClose={onClose} onImport={run} label={t('expense.importButton', { count: result?.rows.length ?? 0 })} disabled={!result || result.rows.length === 0} />}
+      footer={<ImportFooter onClose={onClose} onImport={run} label={t('expense.importButton', { count: changes })} disabled={changes === 0} />}
     >
       <p className="muted">{t('expense.help', { date: formatDate(data.settings.openingDate, language) })}</p>
       <FileField
         label={t('csv.chooseFile')}
         accept=".csv,.txt,text/csv"
+        maxBytes={MAX_CSV_BYTES}
+        onTooLarge={() => {
+          setText(null);
+          setError(t('csv.error.tooLarge'));
+        }}
         onText={(value) => {
           setError('');
+          setRemove(false);
           setText(value);
         }}
       />
@@ -238,12 +292,6 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
             {t('expense.keepVat')}
           </label>
         </fieldset>
-        {earlier.length > 0 && (
-          <label className="checkbox span-2">
-            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-            {t('expense.replace', { count: earlier.length })}
-          </label>
-        )}
       </div>
       {parseError && (
         <p className="form-error" role="alert">
@@ -251,31 +299,84 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
         </p>
       )}
       {result && (
-        <Preview>
-          <p>
-            <strong>{t('csv.summary', { ok: result.rows.length, total: result.total })}</strong>
+        <div className="import-preview">
+          <p role="status">
+            <strong>{t('expense.recognised', { format: t(`expense.format.${result.format}`) })}</strong>{' '}
+            {t('expense.summary', { total: result.total, create: created.length, update: updated.length, unchanged: unchanged.length, skipped: result.skipped.length })}
           </p>
-          {result.rows.length > 0 && (
-            <ul className="import-list">
-              {result.rows.slice(0, MAX_LISTED).map((r) => (
-                <li key={r.id}>
-                  {r.name}: {money(r.amount)}, {formatDate(r.date, language)}
-                </li>
-              ))}
-            </ul>
+          {rows.length > 0 && (
+            // The table scrolls on its own; the region can be focused to scroll it with the keyboard.
+            <div className="table-wrap import-table" role="region" aria-label={t('expense.table')} tabIndex={0}>
+              <table className="data-table">
+                <caption className="visually-hidden">{t('expense.table')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('expense.col.expense')}</th>
+                    <th scope="col" className="num">
+                      {t('expense.col.amount')}
+                    </th>
+                    <th scope="col">{t('expense.col.frequency')}</th>
+                    <th scope="col">{t('expense.col.first')}</th>
+                    <th scope="col">{t('common.category')}</th>
+                    <th scope="col">{t('expense.col.vat')}</th>
+                    <th scope="col">{t('expense.col.result')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.line}>
+                      <th scope="row">
+                        {r.item.name}
+                        <span className="row-note">{t('expense.line', { line: r.line })}</span>
+                      </th>
+                      <td className="num">
+                        {money(r.item.amount)}
+                        {r.existing && r.changes.includes('amount') && <span className="row-note">{t('expense.was', { value: money(r.existing.amount) })}</span>}
+                      </td>
+                      <td>{t(`expense.period.${r.period}`)}</td>
+                      <td>
+                        {formatDate(r.item.date, language)}
+                        {r.existing && r.changes.includes('schedule') && <span className="row-note">{t('expense.was', { value: formatDate(r.existing.date, language) })}</span>}
+                      </td>
+                      <td>{categoryText(r)}</td>
+                      <td>{vatText(r)}</td>
+                      <td>
+                        <span className="badge">{resultText(r)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
+          {result.newCategories.length > 0 && <p>{t('csv.newCategories', { names: result.newCategories.map((c) => c.name).join(', ') })}</p>}
           {result.skipped.length > 0 && (
             <>
               <p>{t('expense.skipped', { count: result.skipped.length })}</p>
               <ul>
-                {result.skipped.map((s) => (
+                {result.skipped.slice(0, MAX_LISTED).map((s) => (
                   <li key={s.line}>{t(`expense.reason.${s.reason}`, { name: s.name, line: s.line })}</li>
                 ))}
               </ul>
+              {result.skipped.length > MAX_LISTED && <p>{t('csv.moreProblems', { count: result.skipped.length - MAX_LISTED })}</p>}
             </>
           )}
+          {result.stale.length > 0 && (
+            <div className="import-stale">
+              <p>{t('expense.stale', { count: result.stale.length })}</p>
+              <ul>
+                {result.stale.map((s) => (
+                  <li key={s.item.id}>{t(`expense.staleReason.${s.reason}`, { name: s.item.name })}</li>
+                ))}
+              </ul>
+              <label className="checkbox">
+                <input type="checkbox" checked={remove} onChange={(e) => setRemove(e.target.checked)} />
+                {t('expense.remove', { count: result.stale.length })}
+              </label>
+            </div>
+          )}
           <ProblemList problems={result.problems} t={t} />
-        </Preview>
+        </div>
       )}
     </Modal>
   );
