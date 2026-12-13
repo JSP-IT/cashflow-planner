@@ -82,8 +82,9 @@ together: import the fixed expenses from Expense Calculator and add the timing o
   operable and labelled for screen readers; works **offline** after the first visit.
 - **Optional server mode:** single sign-on, one plan shared by the organisation, roles, conflict detection when two
   people change the plan at the same time, cash figures, payments due and balance warnings for the JSP-IT Business
-  Suite dashboard, Today feed and calendars, removable example data for trying the suite, and the suite's export and
-  import for moving the plan to another installation.
+  Suite dashboard, Today feed and calendars, a notification to editors and administrators when the forecast cash runs
+  short, the suite's bell and administrators' messages in the header, removable example data for trying the suite, and
+  the suite's export and import for moving the plan to another installation.
 
 ## Screenshots
 
@@ -126,13 +127,13 @@ docker compose up -d --build
 Open http://localhost:8080 (set `PORT=9000` to use another port). A ready-made image is published for every release:
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.2
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.3
 ```
 
 Without any settings the container runs in local mode; for a shared plan with single sign-on see
 [Server mode](#server-mode).
 
-**From a release:** download `cashflow-planner-v0.2.0.zip` from the
+**From a release:** download `cashflow-planner-v0.3.0.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -282,7 +283,7 @@ Then run the image with the settings and a volume for the database, behind a rev
 ```yaml
 services:
   cashflow-planner:
-    image: ghcr.io/jsp-it/cashflow-planner:0.2
+    image: ghcr.io/jsp-it/cashflow-planner:0.3
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
@@ -331,7 +332,8 @@ All settings are environment variables. None is needed in local mode.
 | `OIDC_CLIENT_ID` | `cashflow-planner` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret. Required in server mode, or `OIDC_CLIENT_SECRET_FILE`, a file that holds it. |
 | `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the app's header. |
+| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the app's header. In server mode it also turns on the suite's bell and messages in the header (see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite)). |
+| `SUITE_INTERNAL_URL` | `SUITE_URL` | Address at which the server itself reaches the dashboard, for example `http://portal:8080` inside the suite's network. `http` or `https`. Used only with `SUITE_URL` in server mode. |
 | `DATABASE_PATH` | `/data/cashflow-planner.db` | The SQLite database, created on first start. Not used in local mode. |
 | `COOKIE_SECURE` | `true` in the image | Mark the session cookie `Secure`. Set to `false` only when people use the app over plain HTTP on another address than `localhost`. |
 | `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity. |
@@ -401,6 +403,8 @@ everyone.
   payments and income of up to 92 days as all-day items ("Payment due: Rent", with the amount and category), the
   actual payments recorded, and the days the forecast balance falls below the minimum or below zero. `from` and `to`
   are required; a missing or invalid value, `to` before `from` or more than 92 days answers 400.
+- `GET /api/suite/notifications?since=<RFC 3339 time>` gives the dashboard's bell the person's notifications (see
+  below). Without `since` it looks 30 days back; an invalid value answers 400.
 - `GET`, `POST` and `DELETE /api/suite/demo` show, add and remove the suite's example data. `GET` needs a role in the
   app, `POST` and `DELETE` the `admin` role. All three answer
   `{"contract": 1, "app": "cashflow-planner", "demo": {"present": true, "items": 54}}` with the number of demo records
@@ -409,8 +413,41 @@ everyone.
   installation; administrators only. See [Moving to another suite installation](#moving-to-another-suite-installation).
 
 All of them accept only the provider's signed access tokens whose audience includes the app's client, and need a
-role in the app; the person is linked like at sign-in. Cashflow Planner only answers: it calls no other app. See the
-suite's [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+role in the app; the person is linked like at sign-in. Cashflow Planner calls no other app; it calls only the
+dashboard, for the suite bar below. See the suite's
+[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
+
+#### Notifications and messages in the suite
+
+**Notifications.** The dashboard's bell asks `GET /api/suite/notifications` with the person's token. The plan has no
+assignees or due dates of its own, so the app sends one kind, `balance_below_minimum`, to editors and administrators
+(viewers cannot change the plan and get no kinds): the base plan's forecast falls below the minimum balance, or below
+zero without one, from today on. One notification per stretch of days below it, with the id
+`balance_below_minimum:<first day>`; a warning, or danger when the balance turns negative in that stretch ("Cash runs
+out: the balance is negative from 15 Jan 2027"), with the lowest balance as the detail and a link to the forecast. Its
+time is the plan's last change that the forecast depends on (the plan settings, the base plan's planned payments and
+the actual payments), so it stays the same while the plan does, and comes back as unread after someone changes the
+plan and the cash is still short. The person who made that change is not told: they have just seen the forecast. A
+deletion leaves no time behind in the database, so a shortage that only a deletion causes keeps the time of the
+change before it.
+
+**The suite bar.** With `SUITE_URL` in server mode, the header shows a bell next to the link back to the dashboard,
+with the person's number of unread notifications from the whole suite, and the suite administrators' messages appear
+as notices under the header, with "Read more" when they have a link and "Dismiss". The page asks its own server
+(`GET /api/suite-bar`, the session cookie), and the server asks the dashboard's `GET /api/suite-bar` with the person's
+own access token, at `SUITE_INTERNAL_URL` (or `SUITE_URL`), waiting at most 3 seconds and keeping the answer for a
+minute per person. "Dismiss" posts `POST /api/suite-bar/messages/<id>/dismiss` (with the `X-Requested-With` header),
+which the server forwards to the dashboard, so the message is gone in every app. The page asks again every five
+minutes while it is visible.
+
+- For this the server keeps the person's access and refresh tokens from the sign-in with their session, encrypted
+  with a key derived from the session cookie (which is not stored), never in the browser or the logs, refreshes the
+  access token when it expires within 30 seconds (one refresh per session at a time) and deletes them at sign-out.
+  Without `SUITE_URL` no tokens are kept.
+- Without `SUITE_URL`, in local mode, for a session from before version 0.3.0, when the refresh fails or when the
+  dashboard is down, slow or answers something unexpected, there is no bell and no message; only the link back to the
+  dashboard is shown, and the app works as before. The dashboard's texts are shown as plain text, and the bell leads
+  only to an address under `SUITE_URL`.
 
 #### Example data
 
@@ -506,12 +543,15 @@ The web page uses a small JSON API; every request needs the session cookie, and 
 | `POST /api/changes` | editor | One change in one transaction: `{"put": {...}, "remove": {...}, "settings": {...}, "base": {"items:<id>": 3, "settings:default": 5}}` with the versions the change is based on. A stale version, or a change that would break the plan (a payment in a deleted category), answers 409 `conflict`; nothing is stored. Answers the new versions. |
 | `GET /api/backup` | viewer | The shared plan as a backup file |
 | `POST /api/backup` | admin | Replaces the shared plan with a backup |
+| `GET /api/suite-bar` | viewer | The suite bar from the dashboard (`unread`, `unreadText`, `panelUrl`, `messages`), or 204 when there is none |
+| `POST /api/suite-bar/messages/<id>/dismiss` | viewer | Dismisses a suite message at the dashboard; always 204 |
 | `GET /healthz` | – | Health check |
 
 Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints
 (`/api/suite/...`, see above) are separate: they take the provider's bearer access token instead of the session
-cookie and need no `X-Requested-With` header. They allow 600 requests a minute per client address and endpoint, and
-starting single sign-on and its callback 120 each; beyond that the server answers 429 with `Retry-After`. Behind a
+cookie and need no `X-Requested-With` header. They allow 600 requests a minute per client address and endpoint, as
+do the two suite bar routes, and starting single sign-on and its callback 120 each; beyond that the server answers
+429 with `Retry-After`. Behind a
 reverse proxy everyone shares the proxy's address, so these limits are for the whole organisation.
 
 ## Deployment
@@ -567,7 +607,7 @@ Cashflow Planner adopts areas 1, 3, 4, 7, 8, 9 and 10 of the
 [JSP-IT application interoperability standard](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/interoperability/README.md),
 version **1.0.0**, and in server mode the JSP-IT Business Suite
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) version 1
-(summary, feed, agenda, example data, export and import). Its server API is for its own web page and the suite
+(summary, feed, agenda, notifications, suite bar, example data, export and import). Its server API is for its own web page and the suite
 endpoints; it offers **no public REST API under `/api/v1/`, no events or webhooks and no `Idempotency-Key`**, so
 areas 2 (REST APIs), 5 (events and webhooks) and 6 (idempotency) are not adopted. Adding the example data again
 replaces it, and the suite import is all or nothing, so both can be repeated safely.

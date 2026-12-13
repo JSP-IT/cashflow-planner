@@ -200,3 +200,124 @@ describe('suite feed', () => {
     expect(tenth.items.map((i: { title: string }) => i.title)).toEqual(['Tulo odotettavissa: Kitchen renovation']);
   });
 });
+
+describe('suite notifications', () => {
+  const KIND = { id: 'balance_below_minimum', label: 'Cash falls below the minimum balance or zero in the forecast' };
+  const notifications = async (t: TestApp, sub: string, role: string, query = '', lang?: string) => {
+    const res = await get(t, `/api/suite/notifications${query}`, await provider.sign(person(`sub-${sub}`, `${sub}@example.com`, CLIENT_ID, role)), lang);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.json() as { contract: number; app: string; kinds: { id: string; label: string }[]; items: Record<string, string>[] };
+    // Every item is of a kind listed in kinds, with an id of the contract's form, and never in the future.
+    for (const item of body.items) {
+      expect(body.kinds.map((k) => k.id)).toContain(item.kind);
+      expect(item.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
+      expect(Date.parse(item.time!)).toBeLessThanOrEqual(t.clock.now.getTime());
+    }
+    return body;
+  };
+
+  it('checks the bearer token and the role, and answers 404 without single sign-on', () => checkAccess('/api/suite/notifications'));
+
+  it('refuses a bad since', async () => {
+    const t = await makeApp(serverConfig(provider));
+    const token = await provider.sign(person('sub-a', 'a@example.com', CLIENT_ID, 'admin'));
+    for (const query of ['yesterday', '2026-12-01', '2026-12-01T00:00:00', '2026-13-01T00:00:00Z', '2026-02-30T00:00:00Z', '2026-12-01T25:00:00Z', '']) {
+      const res = await get(t, `/api/suite/notifications?since=${query}`, token);
+      expect(res.statusCode, query).toBe(400);
+      expect(res.json().error, query).toBe('validation');
+    }
+    // An offset with "+", also when it was not percent-encoded, and fractions of a second.
+    for (const query of ['2026-12-01T00:00:00%2B02:00', '2026-12-01T00:00:00+02:00', '2026-12-01T00:00:00.123Z', '2026-12-01t00:00:00z']) {
+      expect((await get(t, `/api/suite/notifications?since=${query}`, token)).statusCode, query).toBe(200);
+    }
+  });
+
+  it('tells editors and administrators when the forecast cash runs short, but not about their own change', async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T08:00:00`));
+    await plan(t);
+    const admin = await notifications(t, 'admin', 'admin');
+    // 10,000 − 2,000 rent today: below the buffer of 8,500 until the sale on the 10th.
+    const low = {
+      id: 'balance_below_minimum:2026-12-07',
+      kind: 'balance_below_minimum',
+      severity: 'warning',
+      title: 'Cash below the minimum balance from 7 Dec 2026',
+      detail: 'Lowest forecast balance €8,000.00 on 7 Dec 2026',
+      time: '2026-12-07T08:00:00+02:00',
+      url: `${PUBLIC_URL}/#/forecast`,
+    };
+    expect(admin).toEqual({ contract: 1, app: 'cashflow-planner', kinds: [KIND], items: [low] });
+
+    // The editor made the change: nothing for them. Viewers cannot change the plan: no kinds at all.
+    expect(await notifications(t, 'editor', 'editor')).toMatchObject({ kinds: [KIND], items: [] });
+    expect(await notifications(t, 'viewer', 'viewer')).toMatchObject({ kinds: [], items: [] });
+
+    // In Finnish.
+    const fi = await notifications(t, 'admin', 'admin', '', 'fi');
+    expect(fi.kinds).toEqual([{ id: 'balance_below_minimum', label: 'Ennustettu kassa laskee alle vähimmäissaldon tai nollan' }]);
+    expect(fi.items).toEqual([
+      { ...low, title: 'Kassa alle vähimmäissaldon 7.12.2026 alkaen', detail: expect.stringMatching(/^Pienin ennustettu saldo 7\.12\.2026: 8\s000,00\s€$/) },
+    ]);
+    for (const kind of [...fi.kinds, ...admin.kinds]) expect(kind.label.length).toBeLessThanOrEqual(80);
+
+    // The same while nothing changes, also the next day.
+    t.clock.now = new Date('2026-12-08T09:00:00');
+    expect((await notifications(t, 'admin', 'admin')).items).toEqual([low]);
+
+    // Nothing before since.
+    expect((await notifications(t, 'admin', 'admin', '?since=2026-12-07T06:00:00Z')).items).toEqual([low]);
+    expect((await notifications(t, 'admin', 'admin', '?since=2026-12-07T06:00:01Z')).items).toEqual([]);
+  });
+
+  it('is new again after someone changes the plan and the cash is still short, and follows the next shortage', async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T08:00:00`));
+    const { editor } = await plan(t);
+    t.clock.now = new Date(`${TODAY}T10:00:00`);
+    const admin = await as(t, provider, 'admin');
+    const data = (await editor.get('/api/data')).json() as SharedData;
+    expect((await admin.post('/api/changes', { settings: { ...data.settings, companyName: 'Example Oy' }, base: { 'settings:default': 2 } })).statusCode).toBe(200);
+
+    // The same id with a later time: the editor now hears of it, the administrator who changed the plan does not.
+    const again = { id: 'balance_below_minimum:2026-12-07', time: '2026-12-07T10:00:00+02:00', severity: 'warning' };
+    expect((await notifications(t, 'editor', 'editor')).items).toEqual([expect.objectContaining(again)]);
+    expect((await notifications(t, 'boss', 'admin')).items).toEqual([expect.objectContaining(again)]);
+    expect((await notifications(t, 'admin', 'admin')).items).toEqual([]);
+
+    // After the sale on the 10th the first shortage is over; the next one turns negative on 15 January.
+    t.clock.now = new Date('2026-12-11T09:00:00');
+    expect((await notifications(t, 'editor', 'editor')).items).toEqual([
+      {
+        id: 'balance_below_minimum:2027-01-07',
+        kind: 'balance_below_minimum',
+        severity: 'danger',
+        title: 'Cash runs out: the balance is negative from 15 Jan 2027',
+        detail: 'Lowest forecast balance -€22,000.00 on 7 Nov 2027',
+        time: '2026-12-07T10:00:00+02:00',
+        url: `${PUBLIC_URL}/#/forecast`,
+      },
+    ]);
+
+    // Thirty days without a change: older than the default since.
+    t.clock.now = new Date('2027-01-08T09:00:00');
+    expect((await notifications(t, 'editor', 'editor')).items).toEqual([]);
+    expect((await notifications(t, 'editor', 'editor', '?since=2026-12-01T00:00:00Z')).items).toHaveLength(1);
+  });
+
+  it('sends nothing without a shortage, before anyone has opened the app, or for a change time in the future', async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T08:00:00`));
+    expect((await notifications(t, 'admin', 'admin')).items).toEqual([]);
+    const editor = await as(t, provider, 'editor');
+    const data = (await editor.get('/api/data')).json() as SharedData;
+    const settings = { ...data.settings, openingBalance: 1_000_000, minimumBalance: 500_000 };
+    expect((await editor.post('/api/changes', { settings, base: { 'settings:default': 1 } })).statusCode).toBe(200);
+    expect((await notifications(t, 'admin', 'admin')).items).toEqual([]);
+
+    // A change time after now (a clock that went back) is not sent.
+    const short = await makeApp(serverConfig(provider), new Date(`${TODAY}T08:00:00`));
+    await plan(short);
+    expect((await notifications(short, 'admin', 'admin')).items).toHaveLength(1);
+    short.db.prepare("UPDATE records SET updated_at = '2026-12-07T09:00:00.000Z' WHERE kind = 'settings'").run();
+    expect((await notifications(short, 'admin', 'admin')).items).toEqual([]);
+  });
+});

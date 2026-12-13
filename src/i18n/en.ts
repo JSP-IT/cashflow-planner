@@ -31,6 +31,12 @@ export const en = {
 
   'nav.suite': 'Suite',
   'nav.suiteLabel': 'Back to JSP-IT Business Suite',
+  'suiteBar.notifications': 'Notifications',
+  'suiteBar.info': 'Notice',
+  'suiteBar.warning': 'Warning',
+  'suiteBar.readMore': 'Read more',
+  'suiteBar.newTab': '(opens in a new tab)',
+  'suiteBar.dismiss': 'Dismiss',
 
   'auth.title': 'Sign in',
   'auth.text': 'Your organisation shares this cash flow plan. Sign in with your organisation account.',

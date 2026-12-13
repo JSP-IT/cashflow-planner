@@ -6,6 +6,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+The JSP-IT Business Suite's notifications and suite bar in server mode. Local mode is unchanged.
+
+### Added
+
+- **Notifications for the suite's bell** (`GET /api/suite/notifications?since=`, integration contract 1): editors and
+  administrators are told when the base plan's forecast falls below the minimum balance, or below zero, from today on
+  (kind `balance_below_minimum`; a warning, danger when the balance turns negative), with the lowest balance and a
+  link to the forecast. One notification per stretch of days below the minimum, dated by the plan's last change, so it
+  comes back as unread after someone changes the plan and the cash is still short, but not for the person who made
+  that change. Viewers get none.
+- **The suite bar** with `SUITE_URL` in server mode: a bell next to the link back to the dashboard with the person's
+  number of unread notifications from the whole suite, linking to the dashboard's notification panel, and the suite
+  administrators' messages as notices under the header with "Read more" and "Dismiss". The page asks its own server
+  (`GET /api/suite-bar`, `POST /api/suite-bar/messages/<id>/dismiss`), which asks the dashboard with the person's own
+  access token, waits at most 3 seconds and keeps the answer for a minute. Without an answer there is no bell and no
+  message, and the app works as before. Finnish and English, light and dark, read out to screen readers.
+- **`SUITE_INTERNAL_URL`**: the address at which the server reaches the dashboard (for example `http://portal:8080`
+  in the suite's network); `SUITE_URL` by default.
+- With `SUITE_URL` the server keeps the person's access and refresh tokens with their session, encrypted with a key
+  derived from the session cookie, refreshes them when needed (one refresh per session at a time) and deletes them at
+  sign-out. A database migration adds the column; sessions from before it simply have no bell until the next sign-in.
+- The two suite bar routes are rate-limited like the suite endpoints (600 requests a minute per client address).
+- Tests of the notifications, the suite bar with a stand-in dashboard and provider (timeouts, invalid answers,
+  token refresh, dismissals with the CSRF header), the bell and banners in the page, and browser tests with axe
+  checks in both themes.
+
 ## [0.2.0] - 2026-12-12
 
 An optional server mode for JSP-IT Business Suite. Without any settings the application is the same browser-only app
@@ -98,7 +126,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/cashflow-planner/releases/tag/v0.1.0

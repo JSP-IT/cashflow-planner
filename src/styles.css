@@ -1565,6 +1565,43 @@ label.checkbox {
   white-space: nowrap;
 }
 
+/* The suite bar of JSP-IT Business Suite: the bell next to the link back to the dashboard, and the administrators'
+   messages under the header, styled like the app's own notices. */
+
+.suite-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.suite-bell:hover {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.suite-bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
 .notice {
   margin: 0 0 1rem;
   padding: 0.65rem 0.9rem;
@@ -1588,6 +1625,39 @@ label.checkbox {
   color: var(--danger);
   background: var(--danger-soft);
   border-color: var(--danger-border);
+}
+
+.notice-info {
+  color: var(--text);
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.suite-banners {
+  display: grid;
+  gap: 0.5rem;
+  width: calc(100% - 2.5rem);
+  max-width: calc(1180px - 2.5rem);
+  margin: 1rem auto 0;
+}
+
+.suite-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.suite-banner > svg {
+  flex: none;
+}
+
+.suite-banner-text {
+  flex: 1 1 20rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .sync-problem {
@@ -1824,6 +1894,7 @@ fieldset.contents {
   .app-header,
   .skip-link,
   .toasts,
+  .suite-banners,
   .no-print,
   .toolbar,
   .chart-table-toggle,

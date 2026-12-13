@@ -33,6 +33,12 @@ export const fi: Record<MessageKey, string> = {
 
   'nav.suite': 'Suite',
   'nav.suiteLabel': 'Takaisin JSP-IT Business Suite -etusivulle',
+  'suiteBar.notifications': 'Ilmoitukset',
+  'suiteBar.info': 'Tiedote',
+  'suiteBar.warning': 'Varoitus',
+  'suiteBar.readMore': 'Lue lisää',
+  'suiteBar.newTab': '(avautuu uuteen välilehteen)',
+  'suiteBar.dismiss': 'Sulje',
 
   'auth.title': 'Kirjaudu sisään',
   'auth.text': 'Tämä kassavirtasuunnitelma on organisaatiosi yhteinen. Kirjaudu organisaatiosi tunnuksella.',
