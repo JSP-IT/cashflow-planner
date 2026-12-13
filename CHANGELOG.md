@@ -6,6 +6,44 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+In server mode the forecast can show the expected payments of other JSP-IT Business Suite apps: quotations from
+Quotation Calculator (suite issue #36) and the recurring payments of contracts from Contract Reminder (#37). Local
+mode is unchanged.
+
+### Added
+
+- **Expected payments from other apps** (`SUITE_CASHFLOW_URLS`, the internal base addresses of the apps): the server
+  asks each app's cashflow endpoint of the suite's integration contract (`GET /api/suite/cashflow?from=&to=`) with the
+  signed-in person's own access token, for the forecast's days (at most 731), in parallel, at most 5 seconds each,
+  and keeps the answer for 5 minutes per person. Any app that offers the endpoint can be listed.
+- **In the forecast,** every expected payment is a read-only one-off line, "From Contract Reminder: Office lease",
+  linked back to its record, in the overview, forecast, scenarios and report; the scenarios change it like any
+  planned payment. Tags show the share counted and payments that are only last known.
+- **On the Plan page,** the section *From other apps* lists the records of each app with their status, due dates and
+  amounts, with *Include* to leave a record out and, for a sent quotation without a probability from its app, a *Win
+  probability* (0–100 %) that weights it; such a quotation is not counted until one is set. A probability from the app
+  (100 for an accepted quotation) is used as it is. *Refresh* asks the apps at once.
+- **The choices are part of the plan:** a new record kind `links` (per app and record) in the browser's database, the
+  server's database, backups (`links`, optional when reading) and the suite's export and import. They survive new
+  answers of the apps; payments an app no longer gives disappear from the forecast.
+- **When an app is down or slow,** its last known payments stay with a note and their time; one app failing never
+  hides the others. The section also says when the person must sign in again (401), has no role in an app (403), the
+  app's version has no cashflow endpoint (404, 405) or the app's currency is not the plan's.
+- `GET /api/linked-payments` (viewer; 300 requests a minute) for the web page; `linkedPayments` in
+  `GET /api/auth/status`.
+- A README section *Expected payments from other apps*, the rules in `docs/integrations.md`, `docs/calculations.md`
+  and `docs/backup-format.md`.
+- Tests with stand-in apps (several apps, one down or slow, 401, 403, 404, 405, untrusted and oversized answers,
+  caching and refresh, currencies), of the weighting and rounding, of choices surviving new answers, of backups and
+  the suite export with choices, of the database migrations, and browser tests with axe checks in both themes.
+
+### Changed
+
+- The person's access and refresh tokens are kept with the session also when only `SUITE_CASHFLOW_URLS` is set.
+- The browser's database is upgraded to version 2 (a store for the choices) when the new version is first opened.
+
 ## [0.4.0] - 2026-12-13
 
 Importing Expense Calculator's costs again updates them instead of adding them twice.
@@ -160,7 +198,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.1.1...v0.2.0

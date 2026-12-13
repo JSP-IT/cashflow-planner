@@ -29,6 +29,8 @@ There is exactly one place where an amount is rounded: a scenario's percentage c
 - Totals, balances and differences are exact integer sums. Nothing else is rounded.
 - Quotation totals (decimal strings from Quotation Calculator) and VAT added to Expense Calculator amounts are also
   rounded half away from zero, once, when they are imported; after that they are ordinary planned amounts.
+- The win probability of an expected payment from another app (server mode, see below) is applied once, rounded
+  half up to whole cents, before the scenario's change.
 
 ## Dates
 
@@ -97,6 +99,23 @@ A scenario is the base plan with changes. The **base plan** is the plan as enter
   actual payments already show what happened to it. This keeps a delayed scenario from counting money twice.
 - The changes apply to planned payments only, never to recorded actual payments.
 
+## Expected payments from other apps (server mode)
+
+With other JSP-IT Business Suite apps configured (`SUITE_CASHFLOW_URLS`), their expected payments join the planned
+payments as **one-off items** on their dates, for every scenario. The rules of the integration are in
+[integrations.md](integrations.md#expected-payments-from-other-suite-apps-server-mode).
+
+- **Share counted:** a record left out counts nothing. Otherwise an item with a probability from its app counts that
+  share; a sent quotation without one counts the win probability set for it in the plan, and nothing until one is
+  set; anything else counts in full.
+- **Rounding:** the share is `floor((amount × p + 5000) / 10000)` cents with `p` the probability in hundredths of a
+  percent (40 % is `4000`): 40 % of €1,000.01 = €400.004 → **€400.00**; 50 % of €0.01 = €0.005 → **€0.01**. A share
+  that rounds to zero is not a payment. The scenario's change is then applied to the counted amount as to any planned
+  payment, and its delay to the date.
+- They are not stored in the plan: the forecast uses the apps' latest answer (or the last known one when an app cannot
+  be reached), so the same plan can give a different forecast when the other apps change. The actual payments'
+  comparison with the plan and the suite's summary, feed, agenda and notifications use the plan's own items only.
+
 ## Actual payments and the rolling forecast
 
 You can record actual payments (by hand or from a bank statement saved as CSV) and set **Actuals recorded
@@ -114,8 +133,8 @@ through** a date.
 
 ## Reproducibility
 
-- The forecast is a pure function of the stored plan. Opening the same backup on another device gives the same
-  figures.
+- The forecast is a pure function of the stored plan (and, in server mode with other apps configured, of their
+  answers). Opening the same backup on another device gives the same figures.
 - The unit tests in `test/` cover month ends, leap years, weekend rules, end dates and counts, negative balances,
   minimum balances, scenario changes and delays, rounding, the rolling forecast with actuals, and backup
   restoration.

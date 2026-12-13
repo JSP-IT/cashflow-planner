@@ -21,6 +21,8 @@ export interface AuthStatus {
   suiteUrl: string | null;
   /** The suite bar (notification bell and messages) may be shown: ask /api/suite-bar. Missing from older servers. */
   suiteBar?: boolean;
+  /** Other apps' expected payments may be shown (SUITE_CASHFLOW_URLS): ask /api/linked-payments. Missing from older servers. */
+  linkedPayments?: boolean;
   /** Go to single sign-on without asking: not right after sign-out, and at most once a minute (loop guard). */
   ssoAuto: boolean;
   signedOut: boolean;
@@ -43,9 +45,11 @@ export interface Access {
   suiteUrl: string | null;
   /** Ask the server for the suite bar (server mode with SUITE_URL). */
   suiteBar: boolean;
+  /** Show the other apps' expected payments in the forecast (server mode with SUITE_CASHFLOW_URLS). */
+  linkedPayments: boolean;
 }
 
-export const LOCAL_ACCESS: Access = { mode: 'local', user: null, canEdit: true, canAdmin: true, suiteUrl: null, suiteBar: false };
+export const LOCAL_ACCESS: Access = { mode: 'local', user: null, canEdit: true, canAdmin: true, suiteUrl: null, suiteBar: false, linkedPayments: false };
 
 export function serverAccess(status: AuthStatus): Access {
   const role = status.user?.role;
@@ -56,6 +60,7 @@ export function serverAccess(status: AuthStatus): Access {
     canAdmin: role === 'admin',
     suiteUrl: status.suiteUrl,
     suiteBar: Boolean(status.suiteUrl && status.suiteBar && status.user),
+    linkedPayments: Boolean(status.linkedPayments && status.user),
   };
 }
 

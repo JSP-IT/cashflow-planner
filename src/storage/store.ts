@@ -5,8 +5,20 @@
 // in order, until it gets through; a change that someone else's change has made stale is dropped, and the plan is
 // loaded again from the server.
 
-import { BASE_SCENARIO_ID, LIMITS, type RecordMeta, type Actual, type AppData, type Category, type Language, type PlannedItem, type Scenario, type Settings } from '../domain/types';
-import { initialData, touched } from '../domain/defaults';
+import {
+  BASE_SCENARIO_ID,
+  LIMITS,
+  type RecordMeta,
+  type Actual,
+  type AppData,
+  type Category,
+  type Language,
+  type PlannedItem,
+  type Scenario,
+  type Settings,
+  type SourceLink,
+} from '../domain/types';
+import { initialData, newSourceLink, touched } from '../domain/defaults';
 import { localIsoDate } from '../domain/dates';
 import { nowIso } from '../domain/ids';
 import { Database, type Change, type DataStorage } from './db';
@@ -40,7 +52,7 @@ function problemOf(error: unknown): SaveProblem {
 
 /** A change that would exceed a limit of the data model. */
 export class LimitError extends Error {
-  constructor(readonly what: 'items' | 'actuals' | 'categories' | 'scenarios') {
+  constructor(readonly what: 'items' | 'actuals' | 'categories' | 'scenarios' | 'links') {
     super(`Too many ${what}`);
   }
 }
@@ -354,6 +366,21 @@ export class AppStore {
     if (!scenario || scenarioId === BASE_SCENARIO_ID) return;
     const ids = scenario.excludedItemIds.filter((x) => x !== itemId);
     this.saveScenario({ ...scenario, excludedItemIds: excluded ? [...ids, itemId] : ids });
+  }
+
+  // Records of other apps (server mode)
+
+  /**
+   * Changes the plan's choices for a record of another app: whether it is left out of the forecast, and the win
+   * probability of a sent quotation. The choices are kept per app and record, so they apply to whatever the app gives
+   * for the record later.
+   */
+  setLink(app: string, source: string, change: Partial<Pick<SourceLink, 'excluded' | 'probability'>>): SourceLink {
+    const existing = this.data.links.find((l) => l.app === app && l.source === source);
+    if (!existing && this.data.links.length >= LIMITS.links) throw new LimitError('links');
+    const record = existing ? touched({ ...existing, ...change }) : { ...newSourceLink(app, source), ...change };
+    this.commit({ ...this.data, links: existing ? this.data.links.map((l) => (l.id === record.id ? record : l)) : [...this.data.links, record] }, { put: { links: [record] } });
+    return record;
   }
 
   // Everything

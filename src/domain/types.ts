@@ -106,6 +106,21 @@ export interface Scenario extends RecordMeta {
   excludedItemIds: string[];
 }
 
+/**
+ * The plan's choices for a record of another JSP-IT Business Suite app whose expected payments the forecast shows
+ * (server mode): the app's id and the record (`source` in the app's cashflow endpoint). The payments themselves are
+ * not part of the plan: the app's server asks the other apps for them with each person's own access token. The
+ * choices are kept per app and record, so they survive every refresh.
+ */
+export interface SourceLink extends RecordMeta {
+  app: string;
+  source: string;
+  /** Left out of the forecast. */
+  excluded: boolean;
+  /** The win probability in whole percent (0–100) set for a sent quotation, or null when none is set. */
+  probability: number | null;
+}
+
 export interface Settings {
   version: number;
   updatedAt: string;
@@ -139,6 +154,8 @@ export interface AppData {
   scenarios: Scenario[];
   items: PlannedItem[];
   actuals: Actual[];
+  /** Choices for the records of other apps (server mode); empty in local mode. */
+  links: SourceLink[];
 }
 
 /** Limits that keep every sum an exact integer (far below Number.MAX_SAFE_INTEGER) and the browser responsive. */
@@ -156,6 +173,8 @@ export const LIMITS = {
   actuals: 20_000,
   categories: 100,
   scenarios: 20,
+  /** Choices for records of other apps. */
+  links: 5000,
   /** Interval of a recurrence: every 1–99 weeks, months or years. */
   interval: 99,
   /** Number of payments of a recurrence. */

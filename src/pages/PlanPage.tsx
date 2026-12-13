@@ -4,6 +4,7 @@ import { localIsoDate } from '../domain/dates';
 import { BASE_SCENARIO_ID, type Direction, type PlannedItem } from '../domain/types';
 import { ItemDialog } from '../components/ItemDialog';
 import { CsvImportDialog, ExpenseImportDialog, QuotationImportDialog } from '../components/ImportDialogs';
+import { LinkedPaymentsSection } from '../components/LinkedPayments';
 import { Confirm } from '../components/Modal';
 import { useToast } from '../components/Toasts';
 import { describeSchedule } from '../components/ui';
@@ -200,6 +201,8 @@ export function PlanPage() {
           </table>
         </div>
       )}
+
+      <LinkedPaymentsSection />
 
       {dialog?.kind === 'item' && <ItemDialog item={dialog.item} direction={dialog.direction} template={dialog.template} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'delete' && (

@@ -127,8 +127,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ reason: link.reason }, 'single sign-on refused');
       return errorPage(req, reply, 403, link.reason, cookies);
     }
-    // The person's own tokens are kept (encrypted, server-side) only when the app calls the dashboard (SUITE_URL).
-    const keep = ctx.suiteBar !== null && result.tokens.accessToken !== '';
+    // The person's own tokens are kept (encrypted, server-side) only when the app calls the dashboard (SUITE_URL) or
+    // the other apps (SUITE_CASHFLOW_URLS).
+    const keep = (ctx.suiteBar !== null || ctx.suiteCashflow !== null) && result.tokens.accessToken !== '';
     const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
     // The browser sends the SameSite=Strict session cookie from the next same-site request on, which is the web
     // client's first API call after this redirect.

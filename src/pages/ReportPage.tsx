@@ -3,7 +3,7 @@ import { Printer } from 'lucide-react';
 import { BalanceChart } from '../components/Charts';
 import { BalanceWarning, describeChanges, describeSchedule, Disclaimer, GranularityToggle, ScenarioSelect, StatusBadge } from '../components/ui';
 import { inScenario } from '../forecast/forecast';
-import { useActiveScenario, useForecast, useMoney, useToday } from '../hooks';
+import { useActiveScenario, useForecast, useMoney, usePlanItems, useToday } from '../hooks';
 import { useI18n } from '../i18n';
 import { formatDate, periodLabel } from '../i18n/format';
 import { useStore, useStoreState } from '../storage/context';
@@ -24,12 +24,14 @@ export function ReportPage() {
   const changes = describeChanges(scenario, items, t, language);
   const categoryName = (id: string | null) => (id === null ? '' : (categories.find((c) => c.id === id)?.name ?? ''));
 
+  // The plan's own items and the lines from other apps (server mode).
+  const planItems = usePlanItems();
   const planned = useMemo(
     () =>
-      items
+      planItems
         .filter((i) => inScenario(i, scenario))
         .sort((a, b) => a.direction.localeCompare(b.direction) || b.amount - a.amount || a.name.localeCompare(b.name, language)),
-    [items, scenario, language],
+    [planItems, scenario, language],
   );
 
   return (

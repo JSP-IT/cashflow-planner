@@ -126,6 +126,7 @@ describe('single sign-on', () => {
       sso: { providerName: 'JSP-IT Business Suite' },
       suiteUrl: SUITE_URL,
       suiteBar: true,
+      linkedPayments: false,
       ssoAuto: false,
       signedOut: false,
     });

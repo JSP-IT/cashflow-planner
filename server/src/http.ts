@@ -5,6 +5,7 @@ import type { OidcClient, PendingLogins } from './auth/oidc.ts';
 import { ROLES, SESSION_COOKIE, type Role, type SessionUser } from './auth/sessions.ts';
 import type { RecordStore } from './services/records.ts';
 import type { SuiteBar } from './services/suite-bar.ts';
+import type { SuiteCashflow } from './services/suite-cashflow.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -23,6 +24,8 @@ export interface AppContext {
   records: RecordStore;
   /** The suite bar (notification count and messages) from the dashboard; null without SUITE_URL. */
   suiteBar: SuiteBar | null;
+  /** The other apps' expected payments for the forecast; null without SUITE_CASHFLOW_URLS. */
+  suiteCashflow: SuiteCashflow | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

@@ -19,7 +19,8 @@ who may sign in exports the shared plan in this format (`GET /api/backup`), and 
   "categories": [ … ],
   "scenarios": [ … ],
   "items": [ … ],
-  "actuals": [ … ]
+  "actuals": [ … ],
+  "links": [ … ]
 }
 ```
 
@@ -39,7 +40,7 @@ of a percent (−15 % is `-1500`), and **dates** are ISO dates (`2026-12-31`) fr
 
 ### Records
 
-Every category, scenario, planned payment and actual payment has:
+Every category, scenario, planned payment, actual payment and choice for another app's record has:
 
 | Field | Contents |
 |---|---|
@@ -104,6 +105,23 @@ At most 2,000.
 
 `date`, `name`, `direction`, `amount`, `categoryId`, `notes`, `source` and `sourceRef`, with the same rules as
 planned payments. At most 20,000.
+
+### `links[]` (choices for the records of other apps)
+
+Since 0.5.0. In server mode the forecast can show the expected payments of other JSP-IT Business Suite apps (see
+[integrations.md](integrations.md#expected-payments-from-other-suite-apps-server-mode)). The payments themselves are
+not part of the plan; only what the people of the plan chose for a record is:
+
+| Field | Contents |
+|---|---|
+| `app` | The other app's id, 1–40 lowercase letters, digits or `-` (`quotation-calculator`). |
+| `source` | The record in that app, 1–80 letters, digits, `_`, `.`, `:` or `-` (`quote:41`, `contract:17`). |
+| `excluded` | `true` when the record is left out of the forecast. |
+| `probability` | The win probability set for a sent quotation, a whole number 0–100, or `null` for none. |
+
+At most one choice per `app` and `source`, and at most 5,000. A backup without `links` (written before 0.5.0) is read
+as having none. Local mode keeps the choices that a restored backup brings, but has no lines from other apps to use
+them on.
 
 ## Restoring
 

@@ -1,9 +1,10 @@
 import { createContext, useContext, useMemo } from 'react';
 import { localIsoDate } from './domain/dates';
 import { formatMoney } from './domain/money';
-import { BASE_SCENARIO_ID, type Granularity, type Scenario } from './domain/types';
+import { BASE_SCENARIO_ID, type Granularity, type PlannedItem, type Scenario } from './domain/types';
 import { buildForecast, type Forecast } from './forecast/forecast';
 import { useI18n } from './i18n';
+import { useLinkedLines } from './linked';
 import { useStoreState } from './storage/context';
 
 /** Today's date; the tests and screenshots set it. */
@@ -19,9 +20,20 @@ export function useActiveScenario(): Scenario {
   return data.scenarios.find((s) => s.id === data.settings.activeScenarioId) ?? data.scenarios.find((s) => s.id === BASE_SCENARIO_ID)!;
 }
 
+/**
+ * The planned payments of the forecast: the plan's own items and, in server mode with other apps configured, the
+ * expected payments of the other apps as one-off lines (with the plan's choices applied).
+ */
+export function usePlanItems(): PlannedItem[] {
+  const { data } = useStoreState();
+  const { planned } = useLinkedLines();
+  return useMemo(() => (planned.length ? [...data.items, ...planned] : data.items), [data.items, planned]);
+}
+
 export function useForecast(scenario: Scenario, granularity: Granularity): Forecast {
   const { data } = useStoreState();
-  const { settings, items, actuals } = data;
+  const { settings, actuals } = data;
+  const items = usePlanItems();
   return useMemo(() => buildForecast({ settings, items, actuals, scenario }, granularity), [settings, items, actuals, scenario, granularity]);
 }
 

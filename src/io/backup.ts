@@ -6,7 +6,7 @@
 
 import { isPlanDate } from '../domain/dates.ts';
 import { stripBom } from './text.ts';
-import { ID_PATTERN } from '../domain/ids.ts';
+import { APP_ID_PATTERN, ID_PATTERN, SUITE_ID_PATTERN } from '../domain/ids.ts';
 import {
   BASE_SCENARIO_ID,
   CURRENCIES,
@@ -25,6 +25,7 @@ import {
   type Recurrence,
   type Scenario,
   type Settings,
+  type SourceLink,
 } from '../domain/types.ts';
 
 export const BACKUP_FORMAT = 'cashflow-planner-backup';
@@ -54,6 +55,7 @@ export function createBackup(data: AppData, now = new Date()): Backup {
     scenarios: data.scenarios,
     items: data.items,
     actuals: data.actuals,
+    links: data.links,
   };
 }
 
@@ -137,6 +139,12 @@ class Reader {
   int(key: string, min: number, max: number): number {
     const v = this.value[key];
     if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min || v > max) throw new BackupError('invalid', this.at(key));
+    return v;
+  }
+
+  boolean(key: string): boolean {
+    const v = this.value[key];
+    if (typeof v !== 'boolean') throw new BackupError('invalid', this.at(key));
     return v;
   }
 
@@ -250,8 +258,14 @@ function readActual(value: unknown, path: string): Actual {
   };
 }
 
+function readLink(value: unknown, path: string): SourceLink {
+  const r = Reader.of(value, path);
+  const probability = r.raw('probability') === null ? null : r.int('probability', 0, 100);
+  return { ...r.meta(), app: r.string('app', 40, APP_ID_PATTERN), source: r.string('source', 80, SUITE_ID_PATTERN), excluded: r.boolean('excluded'), probability };
+}
+
 /** The validation of one record of each kind, as in a backup: for the changes that the server receives. */
-export const RECORD_READERS = { categories: readCategory, scenarios: readScenario, items: readItem, actuals: readActual } as const;
+export const RECORD_READERS = { categories: readCategory, scenarios: readScenario, items: readItem, actuals: readActual, links: readLink } as const;
 
 /** The base plan has no changes: it is the plan as entered. */
 export function isPlainBase(s: Scenario): boolean {
@@ -284,11 +298,21 @@ export function readBackup(value: unknown): AppData {
   const scenarios = r.array('scenarios', LIMITS.scenarios, readScenario);
   const items = r.array('items', LIMITS.items, readItem);
   const actuals = r.array('actuals', LIMITS.actuals, readActual);
+  // Backups before 0.5.0 have no choices for the records of other apps.
+  const links = root.links === undefined ? [] : r.array('links', LIMITS.links, readLink);
 
   const categoryIds = uniqueIds(categories, 'categories');
   const scenarioIds = uniqueIds(scenarios, 'scenarios');
   const itemIds = uniqueIds(items, 'items');
   uniqueIds(actuals, 'actuals');
+  uniqueIds(links, 'links');
+  // One set of choices per record of another app.
+  const linked = new Set<string>();
+  links.forEach((l, i) => {
+    const key = `${l.app}\n${l.source}`;
+    if (linked.has(key)) throw new BackupError('invalid', `links[${i}].source`);
+    linked.add(key);
+  });
 
   const base = scenarios.findIndex((s) => s.id === BASE_SCENARIO_ID);
   if (base < 0) throw new BackupError('invalid', 'scenarios');
@@ -307,7 +331,7 @@ export function readBackup(value: unknown): AppData {
     if (a.categoryId !== null && !categoryIds.has(a.categoryId)) throw new BackupError('invalid', `actuals[${i}].categoryId`);
   });
 
-  return { settings, categories, scenarios, items, actuals };
+  return { settings, categories, scenarios, items, actuals, links };
 }
 
 /** Parses and validates the text of a backup file. */

@@ -20,6 +20,7 @@ import {
   type PlannedItem,
   type Scenario,
   type SharedSettings,
+  type SourceLink,
 } from '../shared.ts';
 import { removeDemo } from './demo.ts';
 import { KINDS, SETTINGS_ID, type Kind } from './records.ts';
@@ -49,6 +50,8 @@ export interface ExportData {
   scenarios: WithRefs<Scenario>[];
   items: WithRefs<PlannedItem>[];
   actuals: WithRefs<Actual>[];
+  /** The plan's choices for records of other apps (since 0.5.0; an older document has none). */
+  links: WithRefs<SourceLink>[];
 }
 
 /** The number of exported records of each kind; the plan settings are always one. */
@@ -139,6 +142,7 @@ export function exportDocument(db: Db, now: Date, ensureDefaults: () => void): E
       scenarios: list<Scenario>('scenarios') as WithRefs<Scenario>[],
       items: list<PlannedItem>('items') as WithRefs<PlannedItem>[],
       actuals: list<Actual>('actuals') as WithRefs<Actual>[],
+      links: list<SourceLink>('links') as WithRefs<SourceLink>[],
     };
     return {
       contract: 1,
@@ -149,7 +153,7 @@ export function exportDocument(db: Db, now: Date, ensureDefaults: () => void): E
       exportedAt: now.toISOString(),
       users: users.map((u) => ({ ref: refOf(u.id), email: u.email.toLowerCase(), name: u.name, active: !u.disabled, prefs: {} })),
       data,
-      counts: { categories: data.categories.length, scenarios: data.scenarios.length, items: data.items.length, actuals: data.actuals.length },
+      counts: { categories: data.categories.length, scenarios: data.scenarios.length, items: data.items.length, actuals: data.actuals.length, links: data.links.length },
     };
   });
 }
@@ -291,6 +295,7 @@ export function readImport(body: unknown): ImportRequest {
     scenarios: data.scenarios,
     items: data.items,
     actuals: data.actuals,
+    links: data.links,
   };
   let parsed: AppData;
   try {
@@ -358,7 +363,7 @@ export function importDocument(db: Db, request: ImportRequest, adminId: number, 
     return {
       contract: 1,
       app: APP_ID,
-      imported: { categories: d.categories.length, scenarios: d.scenarios.length, items: d.items.length, actuals: d.actuals.length },
+      imported: { categories: d.categories.length, scenarios: d.scenarios.length, items: d.items.length, actuals: d.actuals.length, links: d.links.length },
       users: { matched, created: request.users.length - matched },
     };
   });

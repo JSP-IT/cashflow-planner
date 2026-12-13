@@ -18,6 +18,7 @@ const byKind = <T extends z.ZodType>(item: T) =>
       scenarios: z.array(item).max(LIMITS.scenarios).optional(),
       items: z.array(item).max(LIMITS.items).optional(),
       actuals: z.array(item).max(LIMITS.actuals).optional(),
+      links: z.array(item).max(LIMITS.links).optional(),
     })
     .strict();
 

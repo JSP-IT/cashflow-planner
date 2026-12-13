@@ -3,12 +3,13 @@
 // demo data is the client's example company.
 export { addDays, isIsoDate, isPlanDate } from '../../src/domain/dates.ts';
 export { baseScenario, defaultCategories, defaultSettings, personalSettings, sharedSettings } from '../../src/domain/defaults.ts';
-export { ID_PATTERN } from '../../src/domain/ids.ts';
+export { APP_ID_PATTERN, ID_PATTERN, SUITE_ID_PATTERN } from '../../src/domain/ids.ts';
 export { formatMoney } from '../../src/domain/money.ts';
 export { sampleData } from '../../src/domain/samples.ts';
 export { BASE_SCENARIO_ID, LIMITS, LANGUAGES, PERSONAL_SETTINGS } from '../../src/domain/types.ts';
-export type { Actual, AppData, Category, CurrencyCode, Language, PersonalSettings, PlannedItem, Scenario, Settings, SharedSettings } from '../../src/domain/types.ts';
-export { buildForecast, type Flow, type Forecast } from '../../src/forecast/forecast.ts';
+export type { Actual, AppData, Category, CurrencyCode, Language, PersonalSettings, PlannedItem, Scenario, Settings, SharedSettings, SourceLink } from '../../src/domain/types.ts';
+export { buildForecast, horizonOf, type Flow, type Forecast } from '../../src/forecast/forecast.ts';
+export type { LinkedAnswer, LinkedItem, LinkedSource, LinkedState } from '../../src/forecast/linked.ts';
 export {
   BACKUP_FORMAT,
   BACKUP_VERSION,

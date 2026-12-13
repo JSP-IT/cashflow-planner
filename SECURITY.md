@@ -33,7 +33,9 @@ validating it.
 - **Server mode (optional):** the plan is stored on the organisation's own server in SQLite and shared by everyone
   who may sign in. It is sent only between the browser and that server; the server talks only to the configured
   single sign-on provider and, with `SUITE_URL`, to the JSP-IT Business Suite dashboard for the suite bar (the
-  person's number of unread notifications and the administrators' messages). Nothing of the plan is sent there.
+  person's number of unread notifications and the administrators' messages), and with `SUITE_CASHFLOW_URLS` to the
+  cashflow endpoints of the listed suite apps (their expected payments, for the forecast). Nothing of the plan is sent
+  there apart from the range of days asked.
   - Sign-in only through OpenID Connect (authorization code flow with PKCE, `state` and `nonce`); ID tokens are
     checked for their signature, issuer, audience, expiry and nonce. There are no passwords in the app.
   - Sessions use a random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` by default in the
@@ -47,13 +49,19 @@ validating it.
     `Authorization` header, which browsers never add by themselves; demo data, export and import need the `admin`
     role. Demo users have `.invalid` email addresses, no single sign-on subject and are deactivated, so nobody can
     sign in as them or be linked to them.
-  - With `SUITE_URL`, the person's access and refresh tokens from the provider are kept with their session for the
-    calls to the dashboard, encrypted (AES-256-GCM) with a key derived from the session token, which is not stored;
-    they never reach the browser or the logs, are refreshed on the server and are deleted at sign-out. The
+  - With `SUITE_URL` or `SUITE_CASHFLOW_URLS`, the person's access and refresh tokens from the provider are kept with
+    their session for the calls to the dashboard and the other apps, encrypted (AES-256-GCM) with a key derived from
+    the session token, which is not stored; they never reach the browser or the logs, are refreshed on the server and
+    are deleted at sign-out. The
     dashboard's answer is checked and its texts are shown as plain text; the bell links only under `SUITE_URL`, and
     a message's link only to `http` or `https` addresses.
+  - The other apps' cashflow answers are untrusted: every field is checked and anything that does not fit is dropped,
+    answers are read up to 4 MB and 5 seconds, texts are shown as plain text, and a record's link is kept only when it
+    points to that app's own address. Each person's calls use their own token, so they get only what they may see in
+    the app; the last answer is kept per person (not shared with the other people of the plan) and deleted with the
+    person or when the app is no longer configured.
   - Starting single sign-on and its callback (120 requests a minute), each suite endpoint and the two suite bar
-    routes (600 a minute) are
+    routes (600 a minute) and the other apps' payments (300 a minute) are
     rate-limited per client address and answer 429 with `Retry-After` beyond that, so a flood cannot tie up the
     server or the provider. Behind a reverse proxy everyone shares the proxy's address, so the limits are sized for a
     whole organisation.

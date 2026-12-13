@@ -3,6 +3,7 @@ import { Download, Printer } from 'lucide-react';
 import { localIsoDate } from '../domain/dates';
 import type { Granularity } from '../domain/types';
 import { BalanceChart, FlowChart } from '../components/Charts';
+import { FlowName } from '../components/LinkedPayments';
 import { BalanceWarning, Disclaimer, GranularityToggle, ScenarioSelect, StatusBadge } from '../components/ui';
 import { useActiveScenario, useForecast, useMoney, useToday } from '../hooks';
 import { useI18n } from '../i18n';
@@ -159,7 +160,7 @@ export function ForecastPage() {
                   <li key={`${f.sourceId}-${f.date}-${i}`}>
                     <span className="flow-date">{formatDate(f.date, language)}</span>
                     <span className="flow-name">
-                      {f.name}
+                      <FlowName sourceId={f.sourceId} name={f.name} />
                       {f.kind === 'actual' && <span className="tag">{t('forecast.actual')}</span>}
                       {f.kind === 'planned' && f.plannedDate !== f.date && <span className="tag">{t('forecast.delayed', { date: formatDate(f.plannedDate, language) })}</span>}
                     </span>

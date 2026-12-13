@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newPlannedItem, newScenario } from '../../src/domain/defaults.ts';
+import { newPlannedItem, newScenario, newSourceLink } from '../../src/domain/defaults.ts';
 import { createBackup, parseBackup } from '../../src/io/backup.ts';
 import type { Actual, AppData, PlannedItem } from '../../src/domain/types.ts';
 import type { SharedData } from '../src/services/records.ts';
@@ -182,6 +182,7 @@ describe('backups in server mode', () => {
       scenarios: [...before.scenarios, scenario],
       items: [rent],
       actuals: [actual()],
+      links: [{ ...newSourceLink('contract-reminder', 'contract:17'), excluded: true }],
     };
     const text = JSON.stringify(createBackup(local));
     expect((await editor.request('POST', '/api/backup', text)).statusCode).toBe(403);
@@ -191,6 +192,7 @@ describe('backups in server mode', () => {
     expect(data.settings).toMatchObject({ companyName: 'Browser Ltd' });
     expect(data.settings).not.toHaveProperty('activeScenarioId');
     expect(data.items.map((x) => x.id)).toEqual([rent.id]);
+    expect(data.links.map((l) => [l.app, l.source, l.excluded, l.probability])).toEqual([['contract-reminder', 'contract:17', true, null]]);
     // Records that were there before get a newer version than any copy in a browser.
     expect(data.scenarios.find((s) => s.id === 'base')!.version).toBe(2);
     expect(data.categories[0]!.version).toBe(2);

@@ -8,7 +8,7 @@ import { ScenarioDialog } from '../components/ScenarioDialog';
 import { useToast } from '../components/Toasts';
 import { describeChanges, Disclaimer, StatusBadge } from '../components/ui';
 import { balanceStatus, buildForecast } from '../forecast/forecast';
-import { useMoney, useToday } from '../hooks';
+import { useMoney, usePlanItems, useToday } from '../hooks';
 import { useI18n } from '../i18n';
 import { formatDate } from '../i18n/format';
 import { useAccess } from '../session';
@@ -26,9 +26,13 @@ export function ScenariosPage() {
   const [deleting, setDeleting] = useState<Scenario | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const { settings, items, actuals, scenarios } = data;
+  const planItems = usePlanItems();
   const minimum = Math.max(0, settings.minimumBalance);
 
-  const forecasts = useMemo(() => scenarios.map((scenario) => ({ scenario, forecast: buildForecast({ settings, items, actuals, scenario }, 'month') })), [settings, items, actuals, scenarios]);
+  const forecasts = useMemo(
+    () => scenarios.map((scenario) => ({ scenario, forecast: buildForecast({ settings, items: planItems, actuals, scenario }, 'month') })),
+    [settings, planItems, actuals, scenarios],
+  );
   const shown = forecasts.filter((f) => !hidden.has(f.scenario.id)).slice(0, 8);
   const periods = forecasts[0]!.forecast.periods;
 
