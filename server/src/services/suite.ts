@@ -139,7 +139,7 @@ export function formatDay(date: string, lang: Language): string {
   return lang === 'fi' ? `${d}.${m}.${y}` : `${d} ${MONTHS_EN[m - 1]} ${y}`;
 }
 
-const fill = (text: string, params: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => params[k] ?? m);
+export const fill = (text: string, params: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => params[k] ?? m);
 
 /** Plain text of at most `max` characters, cut with an ellipsis. */
 export const clip = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`);
@@ -150,7 +150,7 @@ export const pageUrl = (publicUrl: string, page: '' | 'plan' | 'forecast' | 'act
 /** Cents to whole currency units, rounded half away from zero, for the summary's whole numbers. */
 export const wholeUnits = (cents: number) => Math.sign(cents) * Math.round(Math.abs(cents) / 100) + 0;
 
-interface Plan {
+export interface Plan {
   settings: SharedSettings;
   categories: Category[];
   scenarios: Scenario[];
@@ -159,7 +159,7 @@ interface Plan {
 }
 
 /** The plan and its base plan's forecast, or null before anyone has opened the app (nothing to show). */
-function basePlan(db: Db): { plan: Plan; forecast: Forecast } | null {
+export function basePlan(db: Db): { plan: Plan; forecast: Forecast } | null {
   if (!db.prepare("SELECT 1 FROM records WHERE kind = 'settings'").get()) return null;
   const plan = readPlan(db);
   const scenario = plan.scenarios.find((s) => s.id === BASE_SCENARIO_ID);

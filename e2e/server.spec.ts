@@ -13,14 +13,22 @@ const SUITE = 'https://suite.example.com';
 type Role = 'viewer' | 'editor' | 'admin';
 
 /** Plays the server for a browser context; returns the bodies of the changes the page sends. */
-async function playServer(context: BrowserContext, role: Role | null, { signedOut = false } = {}) {
+async function playServer(context: BrowserContext, role: Role | null, { signedOut = false, bar = null as unknown } = {}) {
   const changes: { body: unknown; headers: Record<string, string> }[] = [];
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   const user = role && { name: 'Sanna Lehtonen', email: 'sanna@example.com', role };
   await context.route('**/api/config', (route) => route.fulfill(json({ mode: 'server', providerName: 'Example SSO', suiteUrl: SUITE })));
   await context.route('**/api/auth/status', (route) =>
-    route.fulfill(json({ user, sso: { providerName: 'Example SSO' }, suiteUrl: SUITE, ssoAuto: !signedOut, signedOut })),
+    route.fulfill(json({ user, sso: { providerName: 'Example SSO' }, suiteUrl: SUITE, ...(bar ? { suiteBar: true } : {}), ssoAuto: !signedOut, signedOut })),
   );
+  if (bar) {
+    // The suite bar: this app's server answers with what the dashboard said, and takes dismissals.
+    await context.route('**/api/suite-bar', (route) => route.fulfill(json(bar)));
+    await context.route('**/api/suite-bar/messages/*/dismiss', (route) => {
+      changes.push({ body: route.request().url(), headers: route.request().headers() });
+      return route.fulfill({ status: 204 });
+    });
+  }
   await context.route('**/api/data', (route) => route.fulfill(json(PLAN)));
   await context.route('**/api/changes', (route) => {
     changes.push({ body: route.request().postDataJSON(), headers: route.request().headers() });
@@ -69,6 +77,51 @@ test('a viewer sees the plan read-only', async ({ browser }) => {
   await expect(page.getByText('You can view the plan but not change it.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add payment' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible();
+  await context.close();
+});
+
+const BAR = {
+  unread: 3,
+  unreadText: '3 unread',
+  complete: true,
+  panelUrl: `${SUITE}/notifications`,
+  messages: [
+    { id: 7, severity: 'warning', text: 'Service break on Saturday from 8 to 10.', link: 'https://status.example.com/' },
+    { id: 8, severity: 'info', text: 'The new price list is in use from Monday.', link: null },
+  ],
+};
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`shows the suite's bell and messages, readable and accessible (${scheme})`, async ({ browser }) => {
+    const context = await browser.newContext({ colorScheme: scheme, bypassCSP: true, serviceWorkers: 'block' });
+    const changes = await playServer(context, 'editor', { bar: BAR });
+    const page = await context.newPage();
+    await page.goto('./#/');
+    const bell = page.getByRole('link', { name: 'Notifications, 3 unread' });
+    await expect(bell).toHaveAttribute('href', `${SUITE}/notifications`);
+    await expect(page.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toBeVisible();
+    await expect(page.getByText('Warning:', { exact: true })).toBeVisible();
+    await expect(page.getByText('Notice:', { exact: true })).toBeVisible();
+    await axe(page, `suite bar ${scheme}`);
+    await page.getByRole('button', { name: 'Dismiss' }).first().click();
+    await expect(page.getByText('Warning:', { exact: true })).toHaveCount(0);
+    await expect(page.locator('main')).toBeFocused();
+    await expect.poll(() => changes.length).toBe(1);
+    expect(changes[0]!.body).toMatch(/\/api\/suite-bar\/messages\/7\/dismiss$/);
+    expect(changes[0]!.headers['x-requested-with']).toBe('cashflow-planner');
+    await context.close();
+  });
+}
+
+test('shows no bell when the server has no suite bar', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  await playServer(context, 'editor');
+  const page = await context.newPage();
+  await page.goto('./#/');
+  await expect(page.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toBeVisible();
+  await expect(page.locator('main h1')).toHaveCount(1);
+  await expect(page.locator('.suite-bell')).toHaveCount(0);
+  await expect(page.locator('.suite-banners')).toHaveCount(0);
   await context.close();
 });
 

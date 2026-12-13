@@ -144,12 +144,15 @@ In server mode Cashflow Planner also answers the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) version 1 over
 HTTP, with the signed-in person's own access token: the dashboard's summary (cash today, the lowest balance ahead,
 payments and income of the next 7 days), the "Today" feed and the agenda of the suite's calendars (payments due,
-income expected, actual payments and balance warnings), example data, and the export and import that move the plan
-to another installation. The endpoints and their answers are in the README under
+income expected, actual payments and balance warnings), the notifications of the suite's bell (the forecast cash
+falling below the minimum balance or zero, for editors and administrators), example data, and the export and import
+that move the plan to another installation. The endpoints and their answers are in the README under
 [Server mode](../README.md#jsp-it-business-suite-dashboard).
 
-Cashflow Planner only answers these requests: it calls no other application, and the file contracts above work the
-same in both modes. In server mode an editor imports the files of Quotation Calculator and Expense Calculator into
+Cashflow Planner calls no other application. With `SUITE_URL` its server asks only the suite's dashboard, with the
+person's own access token, for the suite bar in the header (the number of unread notifications and the
+administrators' messages; see [Notifications and messages in the suite](../README.md#notifications-and-messages-in-the-suite)).
+The file contracts above work the same in both modes. In server mode an editor imports the files of Quotation Calculator and Expense Calculator into
 the shared plan.
 
 ## Versioning

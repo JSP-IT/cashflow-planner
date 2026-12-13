@@ -1,6 +1,9 @@
-// Server-side sessions. The browser holds a random token in an HttpOnly cookie; only its SHA-256 hash is stored.
-import { createHash, randomBytes } from 'node:crypto';
+// Server-side sessions. The browser holds a random token in an HttpOnly cookie; only its SHA-256 hash is stored. With
+// SUITE_URL, a single sign-on session also keeps the person's provider tokens, encrypted with a key derived from the
+// raw session token, so that a copy of the database alone does not give them away.
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import type { Db } from '../db/database.ts';
+import type { ProviderTokens } from './oidc.ts';
 
 export const SESSION_COOKIE = 'cfp_session';
 
@@ -26,18 +29,46 @@ export interface SessionPolicy {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** Creates a session and returns the raw token. The provider's ID token is kept for signing out there. */
-export function createSession(db: Db, userId: number, policy: SessionPolicy, now: Date, idToken: string): string {
+/** AES-256-GCM key for the provider tokens of a session, derived from the raw session token. */
+const tokenKey = (token: string) => Buffer.from(hkdfSync('sha256', token, '', 'cashflow-planner session provider tokens', 32));
+
+/** Encrypts provider tokens for the session `token`: base64url of IV (12 bytes), tag (16 bytes) and ciphertext. */
+function sealTokens(token: string, tokens: ProviderTokens): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', tokenKey(token), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(tokens), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
+}
+
+function openTokens(token: string, sealed: string): ProviderTokens | null {
+  if (!sealed) return null;
+  try {
+    const raw = Buffer.from(sealed, 'base64url');
+    const decipher = createDecipheriv('aes-256-gcm', tokenKey(token), raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    const t = JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as ProviderTokens;
+    return typeof t.accessToken === 'string' && typeof t.refreshToken === 'string' && typeof t.expiresAt === 'number' ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Creates a session and returns the raw token. The provider's ID token is kept for signing out there and, when given,
+ * the person's provider tokens (encrypted) for the server's calls to the JSP-IT Business Suite dashboard.
+ */
+export function createSession(db: Db, userId: number, policy: SessionPolicy, now: Date, idToken: string, tokens: ProviderTokens | null = null): string {
   const token = randomBytes(32).toString('base64url');
   const created = now.toISOString();
   const expires = new Date(now.getTime() + policy.maxHours * 3_600_000).toISOString();
-  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, id_token) VALUES (?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, id_token, provider_tokens) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
     hashToken(token),
     userId,
     created,
     created,
     expires,
     idToken,
+    tokens ? sealTokens(token, tokens) : '',
   );
   // Opportunistic cleanup of expired sessions.
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(created);
@@ -74,6 +105,18 @@ export function sessionIdToken(db: Db, token: string): string {
   return row?.id_token ?? '';
 }
 
+/** The provider tokens of the session `token`, or null (none kept, or a session from before they were kept). */
+export function sessionProviderTokens(db: Db, token: string): ProviderTokens | null {
+  const row = db.prepare('SELECT provider_tokens FROM sessions WHERE token_hash = ?').get(hashToken(token)) as { provider_tokens: string } | undefined;
+  return row ? openTokens(token, row.provider_tokens) : null;
+}
+
+/** Replaces the provider tokens of the session `token`; null removes them. */
+export function setSessionProviderTokens(db: Db, token: string, tokens: ProviderTokens | null): void {
+  db.prepare('UPDATE sessions SET provider_tokens = ? WHERE token_hash = ?').run(tokens ? sealTokens(token, tokens) : '', hashToken(token));
+}
+
+/** Deletes the session, and the provider tokens with it. */
 export function deleteSession(db: Db, token: string): void {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
 }

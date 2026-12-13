@@ -16,6 +16,7 @@ import {
   ReceiptText,
   Settings as SettingsIcon,
 } from 'lucide-react';
+import { SuiteBanners, SuiteBarAnnouncer, SuiteBell, useSuiteBar, type SuiteBarState } from './components/SuiteBar';
 import { ToastProvider, useToast } from './components/Toasts';
 import { localIsoDate } from './domain/dates';
 import { LANGUAGES, type Language } from './domain/types';
@@ -69,8 +70,8 @@ function SaveStatus() {
   );
 }
 
-/** Server mode: the signed-in person, a link back to the suite and signing out. */
-function UserTools() {
+/** Server mode: the signed-in person, a link back to the suite (with the suite's bell) and signing out. */
+function UserTools({ bar }: { bar: SuiteBarState | null }) {
   const { t } = useI18n();
   const { user, suiteUrl } = useAccess();
   const store = useStore();
@@ -88,6 +89,7 @@ function UserTools() {
           <ArrowLeft size={16} aria-hidden /> <span className="label">{t('nav.suite')}</span>
         </a>
       )}
+      {suiteUrl && bar && <SuiteBell bar={bar} />}
       <span className="user-name" title={user.email}>
         {t('auth.user', { name: user.name, role: t(`auth.role.${user.role}`) })}
       </span>
@@ -133,7 +135,7 @@ const LINKS = [
   { page: 'settings', icon: SettingsIcon },
 ] as const;
 
-function Header({ page }: { page: Page }) {
+function Header({ page, bar }: { page: Page; bar: SuiteBarState | null }) {
   const { t, language } = useI18n();
   const store = useStore();
   const { mode } = useAccess();
@@ -154,7 +156,7 @@ function Header({ page }: { page: Page }) {
       </nav>
       <div className="header-tools">
         <SaveStatus />
-        <UserTools />
+        <UserTools bar={bar} />
         <label className="visually-hidden" htmlFor="app-language">
           {t('common.language')}
         </label>
@@ -178,6 +180,8 @@ function Shell() {
   const access = useAccess();
   const { conflicts } = useStoreState();
   const seenConflicts = useRef(conflicts);
+  // The suite bar only in server mode with SUITE_URL; the bell and banners appear only after a usable answer.
+  const suite = useSuiteBar(access.suiteBar, language);
 
   // Server mode: a change made on an older plan was dropped and the plan loaded again.
   useEffect(() => {
@@ -219,7 +223,8 @@ function Shell() {
       <a className="skip-link" href="#main">
         {t('app.skip')}
       </a>
-      <Header page={page} />
+      <Header page={page} bar={suite.bar} />
+      <SuiteBanners messages={suite.messages} onDismiss={suite.dismiss} />
       <SyncProblem />
       {access.mode === 'server' && !access.canEdit && (
         <p className="access-note">
@@ -243,6 +248,7 @@ function Shell() {
           </div>
         )}
       </main>
+      <SuiteBarAnnouncer text={suite.announcement} />
     </>
   );
 }

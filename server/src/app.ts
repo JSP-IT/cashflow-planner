@@ -13,8 +13,11 @@ import { CSRF_HEADER, CSRF_VALUE, HttpError, parseCookies, type AppContext } fro
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerDataRoutes } from './routes/data.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
+import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
 import { registerRateLimit } from './rate-limit.ts';
 import { RecordStore } from './services/records.ts';
+import { SuiteBar } from './services/suite-bar.ts';
+import { SuiteCalls } from './services/suite-calls.ts';
 
 export interface AppDeps {
   config: Config;
@@ -23,6 +26,8 @@ export interface AppDeps {
   /** Injected clock, so tests can control "today". */
   now?: () => Date;
   logger?: boolean | object;
+  /** The fetch of the calls to the JSP-IT Business Suite dashboard; tests give a fake. */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -96,13 +101,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   if (serverMode) {
     const db = deps.db!;
+    const oidc = new OidcClient(config.oidc!);
+    // The suite bar calls the dashboard with the person's own token: only with SUITE_URL (single sign-on is on in
+    // server mode). Only then are the tokens kept with the session.
+    const suiteBar =
+      config.suiteUrl && config.suiteInternalUrl
+        ? new SuiteBar({ calls: new SuiteCalls({ db, oidc, now, fetch: deps.fetch }), url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now })
+        : null;
     const ctx: AppContext = {
       config,
       db,
       now,
-      oidc: new OidcClient(config.oidc!),
+      oidc,
       pendingLogins: new PendingLogins(),
       records: new RecordStore(db, now),
+      suiteBar,
     };
     const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
 
@@ -130,6 +143,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await registerAuthRoutes(app, ctx);
     await registerSsoRoutes(app, ctx);
     await registerDataRoutes(app, ctx);
+    await registerSuiteBarRoutes(app, ctx);
   }
 
   app.all('/api/*', async () => {

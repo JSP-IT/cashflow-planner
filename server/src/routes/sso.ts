@@ -1,5 +1,5 @@
 // Single sign-on and the JSP-IT Business Suite endpoints (integration contract version 1): summary, feed, agenda,
-// demo data, and the export and import that move the plan to another installation.
+// notifications, demo data, and the export and import that move the plan to another installation.
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -8,12 +8,13 @@ import type { AppContext } from '../http.ts';
 import { cookie, parseCookies, sessionCookie } from '../http.ts';
 import { linkIdentity } from '../auth/link.ts';
 import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type SsoError } from '../auth/messages.ts';
-import { OidcUnavailableError, roleFromToken, safeNext, type Identity } from '../auth/oidc.ts';
+import { OidcUnavailableError, roleFromToken, safeNext, type Identity, type ProviderTokens } from '../auth/oidc.ts';
 import { createSession, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
 import { dateInZone, daysBetween, isTimeZone, localDate, serverTimeZone } from '../services/dates.ts';
 import { addDemo, demoStatus, removeDemo, type DemoStatus } from '../services/demo.ts';
 import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../rate-limit.ts';
 import { MAX_AGENDA_DAYS, suiteAgendaItems, suiteFeedItems, suiteSummaryItems } from '../services/suite.ts';
+import { MAX_NOTIFICATIONS, NOTIFICATION_DAYS, notificationKinds, suiteNotifications } from '../services/suite-notifications.ts';
 import { blockingCounts, EXPORT_FORMAT, EXPORT_FORMAT_VERSION, exportDocument, ImportError, importDocument, importedFrom, readImport } from '../services/suite-export.ts';
 import { isIsoDate, type Language } from '../shared.ts';
 
@@ -34,6 +35,24 @@ export const agendaQuery = z
   .object({ from: dateParam, to: dateParam, tz: tzParam.optional() })
   .refine((q) => q.to >= q.from, { message: 'to must not be before from', path: ['to'] })
   .refine((q) => daysBetween(q.from, q.to) < MAX_AGENDA_DAYS, { message: `At most ${MAX_AGENDA_DAYS} days`, path: ['to'] });
+
+/** An RFC 3339 time with an offset, e.g. 2026-11-12T08:00:00Z, as epoch milliseconds. */
+export const rfc3339 = z
+  .string()
+  .max(40)
+  // A "+" of an offset that was not percent-encoded arrives as a space.
+  .transform((s) => s.replace(/ (\d{2}:\d{2})$/, '+$1'))
+  .pipe(
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}[Tt]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/, 'Expected an RFC 3339 time')
+      .refine((s) => isIsoDate(s.slice(0, 10)), 'Invalid date')
+      .transform((s) => Date.parse(s.toUpperCase()))
+      .refine((ms) => Number.isFinite(ms), 'Invalid time'),
+  );
+
+/** Query of the notifications: the oldest time wanted, optional. */
+export const notificationsQuery = z.object({ since: rfc3339.optional() });
 
 /** Query of adding demo data: the IANA time zone of "today", optional. */
 export const demoQuery = z.object({ tz: tzParam.optional() });
@@ -95,9 +114,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ error: params.get('error') }, 'single sign-on refused by the provider');
       return errorPage(req, reply, 400, 'failed', cookies);
     }
-    let result: { identity: Identity; idToken: string };
+    let result: { identity: Identity; idToken: string; tokens: ProviderTokens };
     try {
-      result = await ctx.oidc.finish(query, pending);
+      result = await ctx.oidc.finish(query, pending, ctx.now().getTime());
     } catch (err) {
       if (err instanceof OidcUnavailableError) return errorPage(req, reply, 503, 'unavailable', cookies);
       req.log.warn({ err }, 'single sign-on failed');
@@ -108,7 +127,9 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       req.log.info({ reason: link.reason }, 'single sign-on refused');
       return errorPage(req, reply, 403, link.reason, cookies);
     }
-    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken);
+    // The person's own tokens are kept (encrypted, server-side) only when the app calls the dashboard (SUITE_URL).
+    const keep = ctx.suiteBar !== null && result.tokens.accessToken !== '';
+    const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
     // The browser sends the SameSite=Strict session cookie from the next same-site request on, which is the web
     // client's first API call after this redirect.
     cookies.push(sessionCookie(token, config, config.sessionMaxHours * 3600));
@@ -181,6 +202,21 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     const range = { from: q.from, to: q.to, tz: q.tz ?? serverTimeZone() };
     const today = dateInZone(ctx.now().getTime(), range.tz);
     return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.db, person.lang, config.publicUrl ?? '', range, today) };
+  });
+
+  /**
+   * The person's notifications for the dashboard's bell: `?since=<RFC 3339>` (default 30 days back), at most 100,
+   * newest first, and every kind the app can send to the person.
+   */
+  app.get('/api/suite/notifications', suite, async (req, reply) => {
+    const person = await suitePerson(req, reply);
+    if (!person) return reply;
+    const q = notificationsQuery.parse(req.query);
+    const now = ctx.now();
+    const since = q.since ?? now.getTime() - NOTIFICATION_DAYS * 86_400_000;
+    // Today in the app's own time zone: the plan's dates are the organisation's calendar days.
+    const items = suiteNotifications(ctx.db, person, person.lang, config.publicUrl ?? '', since, now, localDate(now));
+    return { contract: 1, app: APP_ID, kinds: notificationKinds(person.role, person.lang), items: items.slice(0, MAX_NOTIFICATIONS) };
   });
 
   const demoAnswer = (demo: DemoStatus) => ({ contract: 1, app: APP_ID, demo });

@@ -12,7 +12,8 @@ We aim to acknowledge reports within 5 business days and will agree on a fix and
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x | Yes |
+| 0.3.x | Yes |
+| 0.2.x | No |
 | 0.1.x | No |
 
 ## Scope
@@ -31,7 +32,8 @@ validating it.
   start whether it runs in server mode (on a static host that is a file of the build, which says local mode); there is no telemetry and no analytics.
 - **Server mode (optional):** the plan is stored on the organisation's own server in SQLite and shared by everyone
   who may sign in. It is sent only between the browser and that server; the server talks only to the configured
-  single sign-on provider.
+  single sign-on provider and, with `SUITE_URL`, to the JSP-IT Business Suite dashboard for the suite bar (the
+  person's number of unread notifications and the administrators' messages). Nothing of the plan is sent there.
   - Sign-in only through OpenID Connect (authorization code flow with PKCE, `state` and `nonce`); ID tokens are
     checked for their signature, issuer, audience, expiry and nonce. There are no passwords in the app.
   - Sessions use a random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` by default in the
@@ -40,12 +42,18 @@ validating it.
   - Every change needs the `X-Requested-With: cashflow-planner` header, which browsers cannot send cross-site
     without CORS (not enabled), on top of the `SameSite=Strict` cookie.
   - Roles (`viewer`, `editor`, `admin`) come from the provider and are checked by the server on every request; a
-    person without a role gets no access. The suite endpoints (summary, feed, agenda, demo data, export and import)
+    person without a role gets no access. The suite endpoints (summary, feed, agenda, notifications, demo data, export and import)
     accept only signed access tokens whose audience includes the app's client, as a bearer token in the
     `Authorization` header, which browsers never add by themselves; demo data, export and import need the `admin`
     role. Demo users have `.invalid` email addresses, no single sign-on subject and are deactivated, so nobody can
     sign in as them or be linked to them.
-  - Starting single sign-on and its callback (120 requests a minute) and each suite endpoint (600 a minute) are
+  - With `SUITE_URL`, the person's access and refresh tokens from the provider are kept with their session for the
+    calls to the dashboard, encrypted (AES-256-GCM) with a key derived from the session token, which is not stored;
+    they never reach the browser or the logs, are refreshed on the server and are deleted at sign-out. The
+    dashboard's answer is checked and its texts are shown as plain text; the bell links only under `SUITE_URL`, and
+    a message's link only to `http` or `https` addresses.
+  - Starting single sign-on and its callback (120 requests a minute), each suite endpoint and the two suite bar
+    routes (600 a minute) are
     rate-limited per client address and answer 429 with `Retry-After` beyond that, so a flood cannot tie up the
     server or the provider. Behind a reverse proxy everyone shares the proxy's address, so the limits are sized for a
     whole organisation.

@@ -72,4 +72,14 @@ CREATE TABLE suite_import (
 );
 `,
   },
+  {
+    version: 2,
+    name: '002_session_provider_tokens',
+    sql: `
+-- The person's own access and refresh tokens from the single sign-on provider, encrypted with a key derived from the
+-- session token (which is not stored), for the server's calls to the JSP-IT Business Suite dashboard (the suite bar).
+-- Empty for sessions from before this column and when SUITE_URL is not set. Deleted with the session at sign-out.
+ALTER TABLE sessions ADD COLUMN provider_tokens TEXT NOT NULL DEFAULT '';
+`,
+  },
 ];
