@@ -321,6 +321,7 @@ interface ActivityRow {
 /**
  * The day's agenda items and the changes of the plan during the day, up to now: per kind of record and person, the
  * names of what they added or changed (an import of a thousand actual payments is one item), and the plan settings.
+ * The choices for records of other apps (links) have no names and are left out.
  */
 export function suiteFeedItems(db: Db, lang: Language, publicUrl: string, day: FeedDay, now: Date, today: string): FeedItem[] {
   const l = feedLabels[lang];
@@ -334,7 +335,7 @@ export function suiteFeedItems(db: Db, lang: Language, publicUrl: string, day: F
          FROM records r
          LEFT JOIN users cu ON cu.id = r.created_by
          LEFT JOIN users uu ON uu.id = r.updated_by
-        WHERE (r.created_at >= ? AND r.created_at < ?) OR (r.updated_at >= ? AND r.updated_at < ?)
+        WHERE r.kind <> 'links' AND ((r.created_at >= ? AND r.created_at < ?) OR (r.updated_at >= ? AND r.updated_at < ?))
         ORDER BY r.updated_at, r.rowid`,
     )
     .all(start, end, start, end) as unknown as ActivityRow[];

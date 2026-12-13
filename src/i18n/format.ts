@@ -26,6 +26,15 @@ export function formatDate(iso: string, language: Language): string {
   return language === 'fi' ? `${day}.${month}.${year}` : `${day} ${SHORT_MONTHS.en[month - 1]} ${year}`;
 }
 
+/** A moment in the browser's time zone: "9.12.2026 klo 14.05" or "9 Dec 2026 at 14:05". */
+export function formatDateTime(isoTime: string, language: Language): string {
+  const d = new Date(isoTime);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = formatDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, language);
+  return language === 'fi' ? `${date} klo ${d.getHours()}.${pad(d.getMinutes())}` : `${date} at ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** "9.12." or "9 Dec". */
 export function formatShortDate(iso: string, language: Language): string {
   const { month, day } = ymd(iso);

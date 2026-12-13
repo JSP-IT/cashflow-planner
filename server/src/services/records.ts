@@ -30,10 +30,11 @@ import {
   type PlannedItem,
   type Scenario,
   type SharedSettings,
+  type SourceLink,
 } from '../shared.ts';
 import { localDate } from './dates.ts';
 
-export const KINDS = ['categories', 'scenarios', 'items', 'actuals'] as const;
+export const KINDS = ['categories', 'scenarios', 'items', 'actuals', 'links'] as const;
 export type Kind = (typeof KINDS)[number];
 export type StoredKind = Kind | 'settings';
 
@@ -50,6 +51,7 @@ export interface SharedData {
   scenarios: Scenario[];
   items: PlannedItem[];
   actuals: Actual[];
+  links: SourceLink[];
 }
 
 /** A change of the plan, as the client sends it (validated by the route's schema, not yet by the backup rules). */
@@ -68,7 +70,7 @@ interface Row {
   version: number;
 }
 
-const LIMIT_OF: Record<Kind, number> = { categories: LIMITS.categories, scenarios: LIMITS.scenarios, items: LIMITS.items, actuals: LIMITS.actuals };
+const LIMIT_OF: Record<Kind, number> = { categories: LIMITS.categories, scenarios: LIMITS.scenarios, items: LIMITS.items, actuals: LIMITS.actuals, links: LIMITS.links };
 
 /** A validation error of the shared validation as a 400 answer with the path of the field. */
 export function invalid(err: unknown): never {
@@ -157,10 +159,10 @@ export class RecordStore {
 
     // Everything is checked before anything is written.
     const settings = change.settings === undefined ? null : readSharedSettings(change.settings);
-    const puts: { kind: Kind; record: Category | Scenario | PlannedItem | Actual }[] = [];
+    const puts: { kind: Kind; record: Category | Scenario | PlannedItem | Actual | SourceLink }[] = [];
     for (const kind of KINDS) {
       (change.put?.[kind] ?? []).forEach((value, i) => {
-        let record: Category | Scenario | PlannedItem | Actual;
+        let record: Category | Scenario | PlannedItem | Actual | SourceLink;
         try {
           record = RECORD_READERS[kind](value, `${kind}[${i}]`);
         } catch (err) {
@@ -266,6 +268,7 @@ export function readPlan(db: Db): SharedData {
     scenarios: (rows('scenarios') as Scenario[]).sort(byCreated),
     items: (rows('items') as PlannedItem[]).sort(byCreated),
     actuals: (rows('actuals') as Actual[]).sort(byCreated),
+    links: (rows('links') as SourceLink[]).sort(byCreated),
   };
 }
 
@@ -302,6 +305,15 @@ export function checkPlan(db: Db, touched: ReadonlySet<Kind>): void {
       conflict('item');
     }
     if (!any("SELECT 1 FROM records WHERE kind = 'scenarios' AND id = ?", BASE_SCENARIO_ID)) conflict('base');
+  }
+  // One set of choices per record of another app: two people choosing for the same record at once is a conflict.
+  if (touched.has('links')) {
+    if (
+      any(`SELECT 1 FROM records WHERE kind = 'links'
+             GROUP BY json_extract(data, '$.app'), json_extract(data, '$.source') HAVING COUNT(*) > 1`)
+    ) {
+      conflict('link');
+    }
   }
   for (const kind of touched) {
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM records WHERE kind = ?').get(kind) as { n: number };

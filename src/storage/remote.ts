@@ -47,7 +47,7 @@ export class ConflictError extends RemoteError {
 }
 
 /** What the server returns for GET /api/data: the shared plan; every record carries its stored version. */
-type SharedPlan = Omit<AppData, 'settings'> & { settings: Omit<Settings, keyof PersonalSettings> };
+type SharedPlan = Omit<AppData, 'settings' | 'links'> & { settings: Omit<Settings, keyof PersonalSettings>; links?: AppData['links'] };
 
 /** A JSON request to the app's own server. */
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -122,12 +122,15 @@ export class RemoteDatabase implements DataStorage {
 
   private receive(plan: SharedPlan): AppData {
     this.versions = new Map([[SETTINGS_KEY, plan.settings.version]]);
-    for (const kind of RECORD_KINDS) for (const r of plan[kind]) this.versions.set(`${kind}:${r.id}`, r.version);
+    // A server before 0.5.0 has no links.
+    const links = plan.links ?? [];
+    const lists = { ...plan, links };
+    for (const kind of RECORD_KINDS) for (const r of lists[kind]) this.versions.set(`${kind}:${r.id}`, r.version);
     // The scenario in use may have been deleted by someone else.
     if (!plan.scenarios.some((s) => s.id === this.prefs.activeScenarioId)) this.prefs = { ...this.prefs, activeScenarioId: BASE_SCENARIO_ID };
     const settings: Settings = { ...plan.settings, ...this.prefs };
     this.storedSettings = sharedContent(settings);
-    return { settings, categories: plan.categories, scenarios: plan.scenarios, items: plan.items, actuals: plan.actuals };
+    return { settings, categories: plan.categories, scenarios: plan.scenarios, items: plan.items, actuals: plan.actuals, links };
   }
 
   /** The server always has a plan: it creates a new one for the first person. */

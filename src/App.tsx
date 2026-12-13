@@ -22,6 +22,7 @@ import { localIsoDate } from './domain/dates';
 import { LANGUAGES, type Language } from './domain/types';
 import { TodayContext } from './hooks';
 import { I18nProvider, browserLanguage, translator, useI18n } from './i18n';
+import { LinkedProvider } from './linked';
 import { ActualsPage } from './pages/ActualsPage';
 import { ForecastPage } from './pages/ForecastPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -178,8 +179,11 @@ function Shell() {
   const store = useStore();
   const notify = useToast();
   const access = useAccess();
-  const { conflicts } = useStoreState();
+  const { conflicts, data } = useStoreState();
   const seenConflicts = useRef(conflicts);
+  // The days the other apps are asked about follow the plan's opening date, length and actuals.
+  const { openingDate, horizonMonths, actualsThrough } = data.settings;
+  const rangeKey = `${openingDate}|${horizonMonths}|${actualsThrough}`;
   // The suite bar only in server mode with SUITE_URL; the bell and banners appear only after a usable answer.
   const suite = useSuiteBar(access.suiteBar, language);
 
@@ -219,7 +223,7 @@ function Shell() {
   }, [page]);
 
   return (
-    <>
+    <LinkedProvider enabled={access.linkedPayments} language={language} rangeKey={rangeKey}>
       <a className="skip-link" href="#main">
         {t('app.skip')}
       </a>
@@ -249,7 +253,7 @@ function Shell() {
         )}
       </main>
       <SuiteBarAnnouncer text={suite.announcement} />
-    </>
+    </LinkedProvider>
   );
 }
 

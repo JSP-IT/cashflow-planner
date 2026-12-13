@@ -1,14 +1,17 @@
-# Integrations with Quotation Calculator and Expense Calculator
+# Integrations with other JSP-IT applications
 
 Cashflow Planner works on its own. It can also take data from two other JSP-IT applications, and give data back to
 one of them, through **files that the user moves**: there is no network connection between the applications, no
 shared database and no account. This page is the contract: what each file must contain, what Cashflow Planner does
-with it, and what it leaves out.
+with it, and what it leaves out. In server mode within JSP-IT Business Suite, the forecast can also show the expected
+payments of other suite apps directly, over the suite's cashflow endpoint; see
+[Expected payments from other suite apps](#expected-payments-from-other-suite-apps-server-mode).
 
 | Application | What it does | Into Cashflow Planner | Out of Cashflow Planner |
 |---|---|---|---|
-| [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator) (Tarjouslaskuri) | Prices quotations with margins and VAT | Accepted (and optionally sent) quotations as expected income | – |
+| [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator) (Tarjouslaskuri) | Prices quotations with margins and VAT | Accepted (and optionally sent) quotations as expected income, from its file; in server mode also directly, kept up to date | – |
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) (Kululaskuri) | Works out what a business costs to run and its break-even point | Fixed expenses as recurring payments | Recurring payments as fixed expenses |
+| [Contract Reminder](https://github.com/JSP-IT/contract-reminder) (Sopimusmuistuttaja) | Keeps contracts and their deadlines | In server mode: the recurring payments of contracts, directly | – |
 
 Expense Calculator answers "how much does running the business cost, and how much must we sell?". Cashflow Planner
 answers "**when** does the money come in and go out, and is there enough in the bank on every day?".
@@ -186,11 +189,80 @@ falling below the minimum balance or zero, for editors and administrators), exam
 that move the plan to another installation. The endpoints and their answers are in the README under
 [Server mode](../README.md#jsp-it-business-suite-dashboard).
 
-Cashflow Planner calls no other application. With `SUITE_URL` its server asks only the suite's dashboard, with the
-person's own access token, for the suite bar in the header (the number of unread notifications and the
-administrators' messages; see [Notifications and messages in the suite](../README.md#notifications-and-messages-in-the-suite)).
-The file contracts above work the same in both modes. In server mode an editor imports the files of Quotation Calculator and Expense Calculator into
-the shared plan.
+With `SUITE_URL` its server asks the suite's dashboard, with the person's own access token, for the suite bar in the
+header (the number of unread notifications and the administrators' messages; see
+[Notifications and messages in the suite](../README.md#notifications-and-messages-in-the-suite)), and with
+`SUITE_CASHFLOW_URLS` the other apps' cashflow endpoints (below). The file contracts above work the same in both
+modes. In server mode an editor imports the files of Quotation Calculator and Expense Calculator into the shared plan.
+
+## Expected payments from other suite apps (server mode)
+
+With `SUITE_CASHFLOW_URLS` (the internal base addresses of the apps, comma-separated, at most 20) Cashflow Planner's
+server asks each app's cashflow endpoint of the suite's integration contract:
+
+```
+GET /api/suite/cashflow?from=2026-12-01&to=2027-11-30
+Authorization: Bearer <the signed-in person's access token>
+Accept-Language: fi
+```
+
+Any app that offers the endpoint can be listed; Quotation Calculator (sent and accepted quotations, suite issue #36)
+and Contract Reminder (the recurring payments of contracts, #37) are the first. The README describes what people see:
+[Expected payments from other apps](../README.md#expected-payments-from-other-apps).
+
+### What Cashflow Planner asks
+
+- `from` is the plan's opening date, or the day after the actual payments recorded when they reach into the
+  forecast; `to` is the end of the forecast, but at most 731 days after `from` (the contract's limit,
+  `to − from ≤ 731`). Nothing is asked when actual payments cover the whole forecast.
+- `Accept-Language` is the person's interface language.
+- The apps are asked in parallel, at most 5 seconds each, again for a person after 5 minutes (or a change of the days
+  or the language), and at once when the person refreshes (at most every 10 seconds).
+
+### What Cashflow Planner accepts
+
+The answer is untrusted. Cashflow Planner uses an answer only when it is `{"contract": 1, "app": "<app id>",
+"currency": "<ISO 4217>", "items": [...]}`; then, item by item, it leaves out any item that breaks a rule and keeps the
+others:
+
+| Field | Rule |
+|---|---|
+| `id` | `^[A-Za-z0-9_.:-]{1,80}$`, unique in the answer (a repeated id is left out). |
+| `source` | `^[A-Za-z0-9_.:-]{1,80}$`: the record. The person's choices are kept per app and `source`. |
+| `direction` | `in` or `out`. |
+| `date` | An ISO date from `from` to `to`. |
+| `amount` | A decimal string with exactly two decimals, more than zero, at most 100,000,000.00 as for the plan's own payments (`"1240.00"`). Read as whole cents, without floating point. |
+| `vat` | The same format and at most `amount`, or `null` or missing. Shown nowhere yet; kept for the record. |
+| `title` | Text, 1–160 characters after control characters are turned into spaces. |
+| `counterparty` | Text, 0–160 characters, or `null` or missing. |
+| `status` | Text, 1–40 characters. `draft`, `sent`, `accepted`, `active`, `ending` and `ended` are shown in the interface language; other values as they are. |
+| `probability` | A number from 0 to 100, or `null` or missing. |
+| `url` | Kept only when it is `http` or `https`, without a user name, at the app's internal address or, for a JSP-IT app, at its host name next to Cashflow Planner's own public address (`contracts.example.com` next to `cashflow.example.com`); otherwise the line has no link. |
+
+- At most 2000 items per app, by date. Unknown fields are ignored. An optional top-level `name` (at most 80
+  characters) names an app that Cashflow Planner does not know; JSP-IT apps get their own names in Finnish and
+  English.
+- An answer from Cashflow Planner itself, a second address of an app already listed, or an app whose `currency` is not
+  the plan's is not counted (the last one is named on the Plan page).
+- 401: the person is asked to sign in again; the last known payments of the app stay, marked as such. 403: the person
+  has no role in the app, and nothing of it is shown. 404 or 405: the app's version has no cashflow endpoint, and
+  nothing of it is shown. Anything else, a time-out or an answer of the wrong shape: the app cannot be reached right
+  now, and its last known payments stay with their time.
+
+### What goes into the forecast
+
+- Every item is a one-off line, "From *app*: *title*", on its `date`, linked to `url`. The scenarios' changes and
+  delays apply to it as to the plan's own payments.
+- **Left out records:** the person can leave any record (`app` + `source`) out of the forecast.
+- **Probability:** an item with a `probability` counts that share of its amount. An item with status `sent` and no
+  `probability` counts only after someone sets a win probability for its record (a whole number 0–100) and then that
+  share. Any other item counts in full. The share is rounded half up to whole cents:
+  `floor((amount × probability × 100 + 5000) / 10000)` in cents, the probability to two decimals.
+- The choices are records of the plan (`links` in the [backup format](backup-format.md)): kept per app and source,
+  they survive the apps' answers, backups, and the suite's export and import. The items themselves are never part of
+  the plan; an item the app no longer gives is no longer in the forecast.
+- The actual payments and their comparison with the plan, and the suite's summary, feed, agenda and notifications
+  use only the plan's own payments.
 
 ## Versioning
 
@@ -198,4 +270,6 @@ the shared plan.
   newer versions instead of guessing.
 - The Expense Calculator CSV is matched by its column names. If Expense Calculator renames a column, the import
   reports the missing column.
+- The cashflow endpoint is versioned by the suite's contract (`contract: 1`); an answer of another version is not
+  used.
 - A change to these contracts is listed in the changelog of each application.

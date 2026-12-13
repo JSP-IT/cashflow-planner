@@ -27,6 +27,13 @@ export const SUITE_LIMIT = { max: 600, timeWindow: MINUTE };
  */
 export const SUITE_BAR_LIMIT = { max: 600, timeWindow: MINUTE };
 
+/**
+ * The other apps' expected payments for the web client: the route may call the provider (a token refresh) and the
+ * other apps. Every open page asks when the plan is opened or shown again and on refresh; the server asks each app at
+ * most every 5 minutes per person (every 10 seconds on refresh).
+ */
+export const LINKED_LIMIT = { max: 300, timeWindow: MINUTE };
+
 /** Registers the rate limiter; only the routes that name a limit in their `config.rateLimit` are limited. */
 export async function registerRateLimit(app: FastifyInstance): Promise<void> {
   await app.register(rateLimit, {

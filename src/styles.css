@@ -1892,6 +1892,76 @@ fieldset.contents {
   }
 }
 
+/* Expected payments from other apps (server mode) */
+
+.linked-payments {
+  margin-top: 1.5rem;
+}
+
+.linked-payments .section-head {
+  margin-bottom: 0.5rem;
+}
+
+.linked-payments > p {
+  margin: 0 0 0.6rem;
+}
+
+.linked-source {
+  margin-top: 1.25rem;
+}
+
+.linked-source h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.linked-payments .notice svg {
+  vertical-align: -3px;
+}
+
+.linked-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.linked-probability {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.linked-probability label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.linked-probability .hint,
+.linked-probability .error-text {
+  flex-basis: 100%;
+}
+
+.input-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.input-suffix input {
+  width: 4.5rem;
+  text-align: right;
+}
+
+.linked-excluded th,
+.linked-excluded td.num {
+  color: var(--muted);
+}
+
+.linked-excluded th a {
+  color: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

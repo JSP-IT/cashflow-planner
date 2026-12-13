@@ -13,14 +13,20 @@ const SUITE = 'https://suite.example.com';
 type Role = 'viewer' | 'editor' | 'admin';
 
 /** Plays the server for a browser context; returns the bodies of the changes the page sends. */
-async function playServer(context: BrowserContext, role: Role | null, { signedOut = false, bar = null as unknown } = {}) {
+async function playServer(context: BrowserContext, role: Role | null, { signedOut = false, bar = null as unknown, linked = null as unknown } = {}) {
   const changes: { body: unknown; headers: Record<string, string> }[] = [];
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   const user = role && { name: 'Sanna Lehtonen', email: 'sanna@example.com', role };
   await context.route('**/api/config', (route) => route.fulfill(json({ mode: 'server', providerName: 'Example SSO', suiteUrl: SUITE })));
   await context.route('**/api/auth/status', (route) =>
-    route.fulfill(json({ user, sso: { providerName: 'Example SSO' }, suiteUrl: SUITE, ...(bar ? { suiteBar: true } : {}), ssoAuto: !signedOut, signedOut })),
+    route.fulfill(
+      json({ user, sso: { providerName: 'Example SSO' }, suiteUrl: SUITE, ...(bar ? { suiteBar: true } : {}), ...(linked ? { linkedPayments: true } : {}), ssoAuto: !signedOut, signedOut }),
+    ),
   );
+  if (linked) {
+    // The expected payments of other apps: this app's server answers with what the apps gave.
+    await context.route('**/api/linked-payments*', (route) => route.fulfill(json(linked)));
+  }
   if (bar) {
     // The suite bar: this app's server answers with what the dashboard said, and takes dismissals.
     await context.route('**/api/suite-bar', (route) => route.fulfill(json(bar)));
@@ -109,6 +115,73 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect.poll(() => changes.length).toBe(1);
     expect(changes[0]!.body).toMatch(/\/api\/suite-bar\/messages\/7\/dismiss$/);
     expect(changes[0]!.headers['x-requested-with']).toBe('cashflow-planner');
+    await context.close();
+  });
+}
+
+const LINKED = {
+  range: { from: '2026-12-01', to: '2027-09-30' },
+  signIn: false,
+  sources: [
+    {
+      app: 'quotation-calculator',
+      name: 'Quotation Calculator',
+      state: 'ok',
+      currency: 'EUR',
+      fetchedAt: '2026-12-13T08:00:00.000Z',
+      stale: false,
+      items: [
+        { id: 'quote:41', source: 'quote:41', direction: 'in', date: '2027-01-20', amount: 1240000, vat: 0, title: 'Shop extension', counterparty: 'Example Builders Ltd', status: 'sent', probability: null, url: 'https://quotes.example.com/#/quotes/41' },
+        { id: 'quote:38', source: 'quote:38', direction: 'in', date: '2027-01-05', amount: 560000, vat: 0, title: 'Website renewal', counterparty: 'Example Media Oy', status: 'accepted', probability: 100, url: 'https://quotes.example.com/#/quotes/38' },
+      ],
+    },
+    {
+      app: 'contract-reminder',
+      name: 'Contract Reminder',
+      state: 'unavailable',
+      currency: 'EUR',
+      fetchedAt: '2026-12-12T16:30:00.000Z',
+      stale: true,
+      items: ['2027-01-01', '2027-02-01', '2027-03-01'].map((date) => ({
+        id: `contract:3:${date}`,
+        source: 'contract:3',
+        direction: 'out',
+        date,
+        amount: 189000,
+        vat: 36580,
+        title: 'Warehouse lease',
+        counterparty: 'Example Properties Ltd',
+        status: 'active',
+        probability: null,
+        url: 'https://contracts.example.com/#/contracts/3',
+      })),
+    },
+  ],
+};
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`shows the expected payments of other apps and takes the person's choices (${scheme})`, async ({ browser }) => {
+    const context = await browser.newContext({ colorScheme: scheme, bypassCSP: true, serviceWorkers: 'block' });
+    const changes = await playServer(context, 'editor', { linked: LINKED });
+    const page = await context.newPage();
+    await page.goto('./#/plan');
+    const section = page.getByRole('region', { name: 'From other apps' });
+    await expect(section.getByRole('row', { name: /Shop extension/ })).toContainText('Not counted');
+    await expect(section.getByRole('row', { name: /Warehouse lease/ })).toContainText('3 payments');
+    await expect(section.getByText(/Contract Reminder cannot be reached right now/)).toBeVisible();
+    await axe(page, `linked payments ${scheme}`);
+    await section.getByLabel('Win probability').fill('40');
+    await section.getByLabel('Win probability').press('Enter');
+    await expect(section.getByRole('row', { name: /Shop extension/ })).toContainText('counted');
+    await expect.poll(() => changes.length).toBe(1);
+    expect(changes[0]!.body).toMatchObject({ put: { links: [{ app: 'quotation-calculator', source: 'quote:41', probability: 40, excluded: false }] } });
+    await page.goto('./#/forecast');
+    await page.getByRole('button', { name: /^Show the payments of .*Jan.*2027/ }).click();
+    const details = page.locator('#period-details');
+    await expect(details.getByRole('listitem').filter({ hasText: 'From Quotation Calculator: Shop extension' })).toContainText('40 % counted');
+    await expect(details.getByRole('link', { name: /From Quotation Calculator: Website renewal/ })).toHaveAttribute('href', 'https://quotes.example.com/#/quotes/38');
+    await expect(details.getByRole('listitem').filter({ hasText: 'Warehouse lease' })).toContainText('last known');
+    await axe(page, `forecast with linked payments ${scheme}`);
     await context.close();
   });
 }

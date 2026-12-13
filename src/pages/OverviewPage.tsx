@@ -4,10 +4,11 @@ import { addDays } from '../domain/dates';
 import { sampleData } from '../domain/samples';
 import { BalanceChart, FlowChart } from '../components/Charts';
 import { ItemDialog } from '../components/ItemDialog';
+import { FlowName } from '../components/LinkedPayments';
 import { useToast } from '../components/Toasts';
 import { BalanceWarning, Disclaimer, ScenarioSelect, StatTile } from '../components/ui';
 import { balanceOn, balanceStatus, flowsBetween } from '../forecast/forecast';
-import { useActiveScenario, useForecast, useMoney, useToday } from '../hooks';
+import { useActiveScenario, useForecast, useMoney, usePlanItems, useToday } from '../hooks';
 import { useI18n } from '../i18n';
 import { formatDate } from '../i18n/format';
 import { href } from '../router';
@@ -23,11 +24,12 @@ export function OverviewPage() {
   const today = useToday();
   const scenario = useActiveScenario();
   const forecast = useForecast(scenario, 'month');
+  const planItems = usePlanItems();
   const money = useMoney();
   const [adding, setAdding] = useState(false);
   const { settings } = data;
 
-  if (data.items.length === 0 && data.actuals.length === 0) {
+  if (planItems.length === 0 && data.actuals.length === 0) {
     return (
       <div className="page">
         <h1>{settings.companyName || t('overview.title')}</h1>
@@ -133,7 +135,7 @@ export function OverviewPage() {
                   <span className="flow-name">
                     {f.direction === 'in' ? <ArrowDownLeft size={16} aria-hidden className="icon-in" /> : <ArrowUpRight size={16} aria-hidden className="icon-out" />}
                     <span className="visually-hidden">{f.direction === 'in' ? t('common.income') : t('common.payment')}: </span>
-                    {f.name}
+                    <FlowName sourceId={f.sourceId} name={f.name} />
                   </span>
                   <span className={`flow-amount ${f.amount < 0 ? 'negative' : 'positive'}`}>{money(f.amount)}</span>
                 </li>

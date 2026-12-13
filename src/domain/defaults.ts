@@ -14,6 +14,7 @@ import {
   type Scenario,
   type Settings,
   type SharedSettings,
+  type SourceLink,
 } from './types.ts';
 
 /** The organisation's part of the settings, without the personal ones (server mode). */
@@ -102,6 +103,7 @@ export function initialData(language: Language, today: string): AppData {
     scenarios: [baseScenario(language, now)],
     items: [],
     actuals: [],
+    links: [],
   };
 }
 
@@ -118,6 +120,11 @@ export function newPlannedItem(fields: Partial<PlannedItem> & Pick<PlannedItem, 
     sourceRef: '',
     ...fields,
   };
+}
+
+/** The choices for a record of another app, before the person has chosen anything: in the forecast, no probability. */
+export function newSourceLink(app: string, source: string): SourceLink {
+  return { ...meta(), app, source, excluded: false, probability: null };
 }
 
 export function newScenario(name: string, usedColors: number[]): Scenario {

@@ -171,5 +171,5 @@ export function sampleData(language: Language, today: string): AppData {
     sourceRef: 'repair',
   });
   actuals.sort((a, b) => a.date.localeCompare(b.date));
-  return { settings, categories, scenarios, items, actuals };
+  return { settings, categories, scenarios, items, actuals, links: [] };
 }

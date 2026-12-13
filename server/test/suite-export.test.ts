@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newPlannedItem, newScenario } from '../../src/domain/defaults.ts';
-import type { Actual, Category, PlannedItem, Scenario, SharedSettings } from '../../src/domain/types.ts';
+import type { Actual, Category, PlannedItem, Scenario, SharedSettings, SourceLink } from '../../src/domain/types.ts';
 import { loadConfig } from '../src/config.ts';
 import type { SharedData } from '../src/services/records.ts';
 import { as, CLIENT_ID, makeApp, serverConfig, type TestApp } from './helpers.ts';
@@ -40,6 +40,7 @@ type Doc = {
     scenarios: (Scenario & Refs)[];
     items: (PlannedItem & Refs)[];
     actuals: (Actual & Refs)[];
+    links: (SourceLink & Refs)[];
   };
   counts: Record<string, number>;
 };
@@ -86,7 +87,9 @@ async function filled(): Promise<TestApp> {
   const now = new Date().toISOString();
   const paid: Actual = { id: 'paid-1', version: 1, createdAt: now, updatedAt: now, date: '2026-12-01', name: 'Office rent', direction: 'out', amount: 150_000, categoryId: 'premises', notes: 'Paid early', source: 'csv', sourceRef: 'row 12' };
   const settings = { ...data.settings, companyName: 'Example Ltd', openingBalance: 2_500_000, minimumBalance: 500_000, actualsThrough: '2026-12-01', version: 2 };
-  const res = await editor.post('/api/changes', { settings, put: { scenarios: [scenario], items: [rent, bonus], actuals: [paid] }, base: { 'settings:default': 1 } });
+  // The plan's choice for a sent quotation of Quotation Calculator.
+  const link: SourceLink = { id: 'link-1', version: 1, createdAt: now, updatedAt: now, app: 'quotation-calculator', source: 'quotation:17', excluded: false, probability: 60 };
+  const res = await editor.post('/api/changes', { settings, put: { scenarios: [scenario], items: [rent, bonus], actuals: [paid], links: [link] }, base: { 'settings:default': 1 } });
   expect(res.statusCode, res.body).toBe(200);
   const admin = await as(t, provider, 'admin', 'olli');
   const changed = await admin.post('/api/changes', { put: { items: [{ ...rent, amount: 155_000, version: 2 }] }, base: { [`items:${rent.id}`]: 1 } });
@@ -110,6 +113,7 @@ function comparable(doc: Doc) {
       scenarios: doc.data.scenarios.map(strip),
       items: doc.data.items.map(strip),
       actuals: doc.data.actuals.map(strip),
+      links: doc.data.links.map(strip),
     },
   };
 }
@@ -131,12 +135,14 @@ describe('suite export', () => {
     const t = await filled();
     const doc = await exportOf(t);
     expect(doc).toMatchObject({ contract: 1, app: 'cashflow-planner', format: 'cashflow-planner-suite-export', formatVersion: 1, appVersion: VERSION });
-    expect(doc.counts).toEqual({ categories: 8, scenarios: 2, items: 2, actuals: 1 });
+    expect(doc.counts).toEqual({ categories: 8, scenarios: 2, items: 2, actuals: 1, links: 1 });
     expect(doc.users.map((u) => [u.email, u.name, u.active, u.prefs])).toEqual([
       ['maria@example.com', 'Test sub-maria', true, {}],
       ['olli@example.com', 'Test sub-olli', true, {}],
     ]);
     const [maria, olli] = doc.users.map((u) => u.ref);
+    // The plan's choices for records of other apps go with it (the payments themselves are asked from the apps).
+    expect(doc.data.links).toEqual([expect.objectContaining({ app: 'quotation-calculator', source: 'quotation:17', probability: 60, createdBy: maria })]);
     // The settings as they were before the example data; the person who made them.
     expect(doc.data.settings).toMatchObject({ companyName: 'Example Ltd', createdBy: null, updatedBy: maria });
     expect(doc.data.settings).not.toHaveProperty('language');
@@ -158,7 +164,7 @@ describe('suite export', () => {
     expect((await status(target)).empty).toBe(true);
     const res = await importInto(target, doc, await token('admin', 'olli'));
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json()).toEqual({ contract: 1, app: 'cashflow-planner', imported: { categories: 8, scenarios: 2, items: 2, actuals: 1 }, users: { matched: 1, created: 1 } });
+    expect(res.json()).toEqual({ contract: 1, app: 'cashflow-planner', imported: { categories: 8, scenarios: 2, items: 2, actuals: 1, links: 1 }, users: { matched: 1, created: 1 } });
     const after = await status(target);
     expect(after).toMatchObject({ empty: false, demo: false, importedFrom: EXPORT_ID, blocking: { items: 2, actuals: 1, scenarios: 1 } });
     const again = await exportOf(target, await token('admin', 'olli'));

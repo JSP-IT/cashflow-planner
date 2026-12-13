@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initialData, newPlannedItem, newScenario } from '../src/domain/defaults';
+import { initialData, newPlannedItem, newScenario, newSourceLink } from '../src/domain/defaults';
 import type { AppData } from '../src/domain/types';
 import { BackupError, createBackup, parseBackup } from '../src/io/backup';
 import { Database } from '../src/storage/db';
@@ -43,6 +43,10 @@ function sampleData(): AppData {
         source: 'csv',
         sourceRef: '',
       },
+    ],
+    links: [
+      { ...newSourceLink('quotation-calculator', 'quote:7'), probability: 40 },
+      { ...newSourceLink('contract-reminder', 'contract:3'), excluded: true },
     ],
   };
 }
@@ -170,6 +174,11 @@ describe('backups', () => {
     expect(parseBackup(text)).toEqual(data);
   });
 
+  it('reads a backup of an earlier version without choices for other apps’ records', () => {
+    const { links: _links, ...earlier } = createBackup(sampleData());
+    expect(parseBackup(JSON.stringify(earlier)).links).toEqual([]);
+  });
+
   it('restores a backup into the browser, replacing everything', async () => {
     const { store, name } = await openStore();
     store.saveItem(newPlannedItem({ name: 'To be replaced', direction: 'out', amount: 1, date: '2026-12-01' }));
@@ -182,6 +191,9 @@ describe('backups', () => {
     expect(saved.actuals).toEqual(data.actuals);
     expect(saved.settings).toEqual(data.settings);
     expect(saved.scenarios).toEqual(data.scenarios);
+    // Made in the same millisecond: in the order of their random ids.
+    expect(saved.links).toEqual(expect.arrayContaining(data.links));
+    expect(saved.links).toHaveLength(data.links.length);
   });
 
   it('reads a backup with a byte order mark and drops unknown fields', () => {
@@ -212,6 +224,11 @@ describe('backups', () => {
     ['an empty name', (b) => (b.items[0].name = '  '), 'items[0].name'],
     ['a horizon over 36 months', (b) => (b.settings.horizonMonths = 37), 'settings.horizonMonths'],
     ['an unknown currency', (b) => (b.settings.currency = 'BTC'), 'settings.currency'],
+    ['two choices for the same record', (b) => (b.links[1] = { ...b.links[1], app: b.links[0].app, source: b.links[0].source }), 'links[1].source'],
+    ['a win probability over 100', (b) => (b.links[0].probability = 101), 'links[0].probability'],
+    ['a win probability with decimals', (b) => (b.links[0].probability = 40.5), 'links[0].probability'],
+    ['a record id with spaces', (b) => (b.links[0].source = 'quote 7'), 'links[0].source'],
+    ['an app id in capitals', (b) => (b.links[0].app = 'Quotes'), 'links[0].app'],
   ];
 
   it.each(broken)('refuses %s', (_what, change, path) => {

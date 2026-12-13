@@ -30,6 +30,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       suiteUrl: config.suiteUrl,
       // The suite bar (bell and messages) may be shown: SUITE_URL is set. The page then asks /api/suite-bar.
       suiteBar: ctx.suiteBar !== null,
+      // The other apps' expected payments may be shown: SUITE_CASHFLOW_URLS is set. The page then asks /api/linked-payments.
+      linkedPayments: ctx.suiteCashflow !== null,
       ssoAuto,
       signedOut,
     };

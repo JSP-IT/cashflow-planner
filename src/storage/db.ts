@@ -5,13 +5,14 @@
 // and id. In server mode the same interface stores the plan on the app's own server (remote.ts), so the forecast, the
 // pages and the backup format are the same in both modes.
 
-import { BASE_SCENARIO_ID, type Actual, type AppData, type Category, type PlannedItem, type Scenario, type Settings } from '../domain/types';
+import { BASE_SCENARIO_ID, type Actual, type AppData, type Category, type PlannedItem, type Scenario, type Settings, type SourceLink } from '../domain/types';
 
 export const DB_NAME = 'cashflow-planner';
-const DB_VERSION = 1;
+/** 1: the first release. 2 (0.5.0): the choices for records of other apps (links). */
+const DB_VERSION = 2;
 
-export type RecordKind = 'categories' | 'scenarios' | 'items' | 'actuals';
-export const RECORD_KINDS: readonly RecordKind[] = ['categories', 'scenarios', 'items', 'actuals'];
+export type RecordKind = 'categories' | 'scenarios' | 'items' | 'actuals' | 'links';
+export const RECORD_KINDS: readonly RecordKind[] = ['categories', 'scenarios', 'items', 'actuals', 'links'];
 const META = 'meta';
 
 export interface RecordTypes {
@@ -19,6 +20,7 @@ export interface RecordTypes {
   scenarios: Scenario;
   items: PlannedItem;
   actuals: Actual;
+  links: SourceLink;
 }
 
 /** A change of records: written together, in one transaction. */
@@ -63,7 +65,7 @@ export class Database implements DataStorage {
     const req = factory.open(name, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      // Version 1. Later versions add their changes below, keyed on the old version.
+      // Every version creates the stores it does not have yet: version 2 adds "links" to a database of version 1.
       for (const kind of RECORD_KINDS) if (!db.objectStoreNames.contains(kind)) db.createObjectStore(kind, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
     };
@@ -79,11 +81,12 @@ export class Database implements DataStorage {
 
   async load(): Promise<AppData | null> {
     const tx = this.db.transaction([...RECORD_KINDS, META], 'readonly');
-    const [categories, scenarios, items, actuals, settings] = await Promise.all([
+    const [categories, scenarios, items, actuals, links, settings] = await Promise.all([
       request(tx.objectStore('categories').getAll() as IDBRequest<Category[]>),
       request(tx.objectStore('scenarios').getAll() as IDBRequest<Scenario[]>),
       request(tx.objectStore('items').getAll() as IDBRequest<PlannedItem[]>),
       request(tx.objectStore('actuals').getAll() as IDBRequest<Actual[]>),
+      request(tx.objectStore('links').getAll() as IDBRequest<SourceLink[]>),
       request(tx.objectStore(META).get('settings') as IDBRequest<Settings | undefined>),
     ]);
     if (!settings) return null;
@@ -96,6 +99,7 @@ export class Database implements DataStorage {
       scenarios: scenarios.sort(byCreated),
       items: items.sort(byCreated),
       actuals: actuals.sort(byCreated),
+      links: links.sort(byCreated),
     };
   }
 

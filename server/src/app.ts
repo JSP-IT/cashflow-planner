@@ -14,10 +14,12 @@ import { registerAuthRoutes } from './routes/auth.ts';
 import { registerDataRoutes } from './routes/data.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
 import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
+import { registerSuiteCashflowRoutes } from './routes/suite-cashflow.ts';
 import { registerRateLimit } from './rate-limit.ts';
 import { RecordStore } from './services/records.ts';
 import { SuiteBar } from './services/suite-bar.ts';
 import { SuiteCalls } from './services/suite-calls.ts';
+import { SuiteCashflow } from './services/suite-cashflow.ts';
 
 export interface AppDeps {
   config: Config;
@@ -102,12 +104,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (serverMode) {
     const db = deps.db!;
     const oidc = new OidcClient(config.oidc!);
-    // The suite bar calls the dashboard with the person's own token: only with SUITE_URL (single sign-on is on in
-    // server mode). Only then are the tokens kept with the session.
+    // The suite bar calls the dashboard (SUITE_URL), and the forecast the other apps (SUITE_CASHFLOW_URLS), with the
+    // person's own token (single sign-on is on in server mode). Only then are the tokens kept with the session. One
+    // SuiteCalls for both, so that a session's token is refreshed once at a time.
+    const calls =
+      (config.suiteUrl && config.suiteInternalUrl) || config.suiteCashflowUrls.length > 0 ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
     const suiteBar =
-      config.suiteUrl && config.suiteInternalUrl
-        ? new SuiteBar({ calls: new SuiteCalls({ db, oidc, now, fetch: deps.fetch }), url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now })
-        : null;
+      calls && config.suiteUrl && config.suiteInternalUrl ? new SuiteBar({ calls, url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now }) : null;
+    const suiteCashflow =
+      calls && config.suiteCashflowUrls.length > 0 ? new SuiteCashflow({ db, calls, urls: config.suiteCashflowUrls, publicUrl: config.publicUrl, now }) : null;
     const ctx: AppContext = {
       config,
       db,
@@ -116,6 +121,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       pendingLogins: new PendingLogins(),
       records: new RecordStore(db, now),
       suiteBar,
+      suiteCashflow,
     };
     const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
 
@@ -144,6 +150,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await registerSsoRoutes(app, ctx);
     await registerDataRoutes(app, ctx);
     await registerSuiteBarRoutes(app, ctx);
+    await registerSuiteCashflowRoutes(app, ctx);
   }
 
   app.all('/api/*', async () => {
