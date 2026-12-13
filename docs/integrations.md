@@ -102,24 +102,61 @@ writes it:
 | Included | Mukana | `no` / `ei` skips the expense |
 | Notes | Muistiinpanot | The payment's notes |
 
-Comma or semicolon delimited, with or without a byte order mark; decimal points or commas.
+Comma or semicolon delimited, with or without a byte order mark; decimal points or commas. The file is recognised by
+its column names: without *Name* and *Type* (in either language) it is refused as not being Expense Calculator's
+expense CSV. A file larger than 2 MB or with more than 5,000 rows is refused before anything is read into the plan.
+Values that Expense Calculator protected with a leading apostrophe (`'=…`) are read without it, are only ever shown as
+text, and are protected again in every CSV that Cashflow Planner writes. Control characters are removed.
 
 ### What becomes a payment
 
 - Each **fixed, included** expense becomes a recurring payment: monthly, every three months, or yearly, on the
-  **day of the month you choose** (default the 1st; the last day in shorter months when you choose 29–31).
+  **day of the month you choose** for new payments (default the 1st; the last day in shorter months when you choose 29–31).
 - The **first payment** is the first date on or after the plan's opening date that fits the period and payment
   month: a quarterly expense with payment month 2 is paid in February, May, August and November.
 - **VAT:** the planner plans what leaves the bank account. By default, VAT is added to amounts entered without VAT:
   `amount × (1 + rate)`, rounded half away from zero to whole cents (€420.00 + 25.5 % = €527.10). Amounts that
   already include VAT are used as they are. You can also choose to use every amount as written.
+- **Category:** a category of the plan with the same name (in any case); otherwise Expense Calculator's example
+  categories go to the plan's default ones (*Premises* / *Toimitilat* to rent and premises, *Personnel* /
+  *Henkilöstö* to salaries, *Financing* / *Rahoitus* to loans and financing, *Materials* / *Raaka-aineet* to
+  purchases); any other name becomes a new payment category.
 - **Skipped**, and listed before you import: variable expenses (a percentage of revenue: Cashflow Planner has no
-  revenue model) and expenses that are excluded in Expense Calculator.
-- You can replace the payments imported from Expense Calculator earlier, so that importing an updated file does not
-  count the same expenses twice.
+  revenue model), expenses that are excluded in Expense Calculator, and a second expense with the same name as an
+  earlier line (it could not be told apart when the file is imported again). Rows with problems are listed with their
+  line number, column and value, and skipped; the other rows can still be imported.
+- Every payment remembers where it came from: source `expense-calculator` and the expense's name as the source
+  reference, also in backups and in server mode's export.
 
-Example files: [samples/expense-calculator-en.csv](../samples/expense-calculator-en.csv) and
-[samples/expense-calculator-fi.csv](../samples/expense-calculator-fi.csv).
+### Importing again
+
+The preview shows for every expense whether it becomes a **new** payment, **updates** a payment imported earlier
+(with what changes: name, amount, schedule, category, notes, and the earlier amount or first date) or is
+**unchanged**. Nothing is saved before you confirm, and then everything is saved in one change (in server mode, all of
+it or none of it).
+
+- A payment imported earlier is found by its source (`expense-calculator`) and the expense's name, in any case and
+  without surrounding spaces. Payments with another source (entered by hand, from CSV, Quotation Calculator or the
+  example company) are **never changed**, even with the same name.
+- The file decides the **name, amount, schedule, category and notes**. An empty category or empty notes keep the
+  payment's own.
+- The plan keeps the **day of the month** (when the schedule changes, the new first payment is on the payment's own
+  day), the **weekend rule**, the **end date or number of payments**, the **scenario** and the scenarios that leave
+  the payment out. An end date before a new first payment is dropped, because the expense is still in the file.
+- The schedule changes only when the period or the payment month does: a payment whose first date is in the past is
+  not moved forward just because the plan's opening date has.
+- If earlier versions imported the same expense twice, the older payment is updated and the other one is listed.
+
+**Expenses no longer in the file.** Payments imported earlier that the file does not update are listed with the
+reason: not in the file (deleted or renamed in Expense Calculator, or exported from another scenario), now a variable
+cost, now excluded, or imported twice. They **stay in the plan** unless you tick *Remove these payments from the
+plan*; a missing expense should not silently disappear from the cash flow. A payment whose row has a problem is not
+listed, because the file does not say what should happen to it.
+
+Example files: [samples/expense-calculator-en.csv](../samples/expense-calculator-en.csv),
+[samples/expense-calculator-fi.csv](../samples/expense-calculator-fi.csv) and, to try importing again,
+[samples/expense-calculator-updated-en.csv](../samples/expense-calculator-updated-en.csv) (a higher rent, the loan
+paid in another month, marketing back on, a new cleaning contract, and accounting no longer in the file).
 
 ## Cashflow Planner → Expense Calculator
 

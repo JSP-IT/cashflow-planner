@@ -135,6 +135,32 @@ describe('storage', () => {
     expect(saved.items.map((i) => i.name)).toEqual(['New']);
     expect(saved.scenarios[1]!.excludedItemIds).toEqual([]);
   });
+
+  it('adds, updates and removes items of an import in one change', async () => {
+    const { store, name } = await openStore();
+    const scenario = store.saveScenario(newScenario('Lean', [0]));
+    const kept = store.saveItem(newPlannedItem({ name: 'Rent', direction: 'out', amount: 1000, date: '2026-12-01', source: 'expense-calculator', sourceRef: 'Rent' }));
+    const gone = store.saveItem(newPlannedItem({ name: 'Old', direction: 'out', amount: 1, date: '2026-12-01', source: 'expense-calculator', sourceRef: 'Old' }));
+    const manual = store.saveItem(newPlannedItem({ name: 'Manual', direction: 'out', amount: 5, date: '2026-12-01' }));
+    store.setExcluded(scenario.id, gone.id, true);
+    const added = newPlannedItem({ name: 'New', direction: 'out', amount: 2, date: '2026-12-02', source: 'expense-calculator', sourceRef: 'New' });
+    store.mergeItems([added], [{ ...kept, amount: 1200 }], [gone.id]);
+    await store.flush();
+    const saved = await reopen(name);
+    expect(store.data.items.map((i) => i.name)).toEqual(['Rent', 'Manual', 'New']);
+    expect(saved.items.map((i) => [i.name, i.amount, i.version]).sort()).toEqual([
+      ['Manual', 5, 1],
+      ['New', 2, 1],
+      ['Rent', 1200, 2],
+    ]);
+    expect(saved.items.find((i) => i.id === kept.id)!.createdAt).toBe(kept.createdAt);
+    expect(saved.scenarios[1]!.excludedItemIds).toEqual([]);
+    expect(store.data.items.find((i) => i.id === manual.id)).toEqual(manual);
+
+    const many = Array.from({ length: 1998 }, (_, i) => newPlannedItem({ name: `Item ${i}`, direction: 'in', amount: 1, date: '2026-12-01' }));
+    expect(() => store.mergeItems(many, [])).toThrow(LimitError);
+    expect(store.data.items).toHaveLength(3);
+  });
 });
 
 describe('backups', () => {

@@ -6,13 +6,16 @@
 //   the month that the user chooses, starting on the first payment date on or after the plan's opening date. The
 //   amount is what leaves the bank account: VAT is added to amounts entered without VAT, unless the user asks for the
 //   amounts as they are. Variable expenses (a percentage of revenue) and excluded expenses are not imported.
+//   Importing a file again updates the payments that earlier imports created (source "expense-calculator", matched by
+//   the expense's name in any case) instead of adding them twice; payments entered by hand are never touched.
+//   Earlier imports that the file no longer has are listed, and removed only when the user asks.
 // - Export: the plan's recurring payments (monthly, every three months or yearly) in the same CSV, as fixed expenses
 //   with the amount as paid.
 
 import { addMonths, isoOf, ymd } from '../domain/dates';
 import { newId, nowIso } from '../domain/ids';
 import { formatMoneyInput, mulDivRound, parseDecimal } from '../domain/money';
-import { LIMITS, type Category, type Language, type PlannedItem } from '../domain/types';
+import { LIMITS, type Category, type Language, type PlannedItem, type Recurrence } from '../domain/types';
 import { CsvFormatError, MAX_CSV_BYTES, MAX_CSV_ROWS, normalizeHeader, parseCsv, toCsv, unescapeField, delimiterFor, type RowProblem } from './csv';
 
 type Column = 'name' | 'category' | 'type' | 'amount' | 'period' | 'paymentMonth' | 'vat' | 'includesVat' | 'percent' | 'included' | 'notes';
@@ -47,9 +50,9 @@ export const EXPENSE_CALCULATOR_HEADERS: Record<Language, Record<Column, string>
   },
 };
 
-const ALIASES = new Map<string, Column>();
+const ALIASES = new Map<string, { column: Column; language: Language }>();
 for (const language of ['en', 'fi'] as const) {
-  for (const [column, header] of Object.entries(EXPENSE_CALCULATOR_HEADERS[language]) as [Column, string][]) ALIASES.set(normalizeHeader(header), column);
+  for (const [column, header] of Object.entries(EXPENSE_CALCULATOR_HEADERS[language]) as [Column, string][]) ALIASES.set(normalizeHeader(header), { column, language });
 }
 
 const PERIODS: Record<string, 1 | 3 | 12> = {
@@ -70,30 +73,116 @@ const PERIODS: Record<string, 1 | 3 | 12> = {
 const YES = new Set(['yes', 'kylla', 'true', '1', 'x', 'y', 'k']);
 const NO = new Set(['no', 'ei', 'false', '0', '', 'n', 'e']);
 
+/**
+ * Expense Calculator's example categories (and the plain words for them) that mean one of the plan's default
+ * categories, by the default category's id. A category of the same name in the plan always comes first.
+ */
+const DEFAULT_CATEGORY_WORDS: Record<string, string> = {
+  premises: 'premises',
+  toimitilat: 'premises',
+  rent: 'premises',
+  vuokra: 'premises',
+  personnel: 'salaries',
+  henkilosto: 'salaries',
+  salaries: 'salaries',
+  palkat: 'salaries',
+  financing: 'loans',
+  rahoitus: 'loans',
+  materials: 'purchases',
+  raaka_aineet: 'purchases',
+  taxes: 'taxes',
+  verot: 'taxes',
+};
+
 export interface ExpenseImportOptions {
   /** The plan's opening date: the first payment is on or after it. */
   openingDate: string;
-  /** The day of the month of the payments (1–31; the last day in shorter months). */
+  /** The day of the month of new payments (1–31; the last day in shorter months). Updated payments keep their day. */
   dayOfMonth: number;
   /** Add VAT to amounts entered without VAT, so the amount is what is paid. */
   addVat: boolean;
   /** The existing categories; expense categories are matched by name, and new names become new categories. */
   categories: readonly Category[];
+  /** The plan's planned payments: the ones earlier imports created are updated instead of added again. */
+  items: readonly PlannedItem[];
+}
+
+export type ExpensePeriod = 'monthly' | 'quarterly' | 'annual';
+
+/** How the VAT of the file's amount was handled: added, already included, left out on request, or no VAT. */
+export type VatHandling = 'added' | 'included' | 'asWritten' | 'none';
+
+/** What changes in a payment that an earlier import created. */
+export type ExpenseChange = 'name' | 'amount' | 'schedule' | 'category' | 'notes';
+
+/** A fixed expense of the file and the payment it becomes. */
+export interface ExpenseRow {
+  line: number;
+  /** create: a new payment; update: an earlier import is changed; unchanged: an earlier import is already the same. */
+  action: 'create' | 'update' | 'unchanged';
+  /** The payment as it will be: new, or the earlier import with the file's values. */
+  item: PlannedItem;
+  /** The earlier import that the row updates. */
+  existing: PlannedItem | null;
+  changes: ExpenseChange[];
+  period: ExpensePeriod;
+  /** The month (1–12) of a payment of a quarterly or annual expense. */
+  paymentMonth: number;
+  /** The amount in the file, in cents. */
+  fileAmount: number;
+  /** The VAT rate in millionths: 25.5 % is 255 000. */
+  vatRate: number;
+  vat: VatHandling;
+  /** The category name of the file ('' when none), and whether the category is created by the import. */
+  categoryName: string;
+  newCategory: boolean;
 }
 
 export interface SkippedExpense {
   line: number;
   name: string;
-  reason: 'variable' | 'excluded';
+  /** variable: a percentage of revenue; excluded: left out in Expense Calculator; duplicate: the name is on an earlier line. */
+  reason: 'variable' | 'excluded' | 'duplicate';
+}
+
+/** A payment that an earlier import created and that this file does not update. It is kept unless the user removes it. */
+export interface StalePayment {
+  item: PlannedItem;
+  /** notInFile: the expense is not in the file; variable or excluded: it is, but is not imported; duplicate: imported twice earlier. */
+  reason: 'notInFile' | 'variable' | 'excluded' | 'duplicate';
 }
 
 export interface ExpenseImportResult {
-  rows: PlannedItem[];
+  /** The language of the file's column names. */
+  format: Language;
+  rows: ExpenseRow[];
   problems: RowProblem[];
   skipped: SkippedExpense[];
+  stale: StalePayment[];
   newCategories: { name: string; direction: 'out' }[];
+  /** The number of data rows in the file. */
   total: number;
 }
+
+/** How earlier imports are matched: the expense's name, in any case and without surrounding spaces. */
+export function expenseKey(name: string): string {
+  return name.trim().toLocaleLowerCase();
+}
+
+/** Every number of months between payments as one number: 0 for weekly and one-off payments. */
+function monthsOf(r: Recurrence): number {
+  return r.frequency === 'monthly' ? r.interval : r.frequency === 'yearly' ? r.interval * 12 : 0;
+}
+
+/** True when a payment already repeats every `months` months in the months of the payment month. */
+function fitsSchedule(item: PlannedItem, months: 1 | 3 | 12, paymentMonth: number): boolean {
+  if (monthsOf(item.recurrence) !== months) return false;
+  const m = ymd(item.date).month;
+  return months === 1 || (((m - paymentMonth) % months) + months) % months === 0;
+}
+
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
 
 /** The first payment date on or after the opening date, in a month that fits the period and payment month. */
 export function firstPaymentDate(openingDate: string, months: 1 | 3 | 12, paymentMonth: number, day: number): string {
@@ -106,7 +195,10 @@ export function firstPaymentDate(openingDate: string, months: 1 | 3 | 12, paymen
   throw new RangeError('no payment date');
 }
 
-/** Reads Expense Calculator's expense CSV into recurring payments. Throws CsvFormatError when the file cannot be read. */
+/**
+ * Reads Expense Calculator's expense CSV into recurring payments: new ones, and updates of the payments that earlier
+ * imports created. Throws CsvFormatError when the file cannot be read or is not Expense Calculator's expense CSV.
+ */
 export function importExpenseCalculatorCsv(input: string, options: ExpenseImportOptions, language: Language): ExpenseImportResult {
   if (input.length > MAX_CSV_BYTES) throw new CsvFormatError('tooLarge');
   // A semicolon file comes from a decimal-comma locale; parseDecimal reads both separators.
@@ -114,18 +206,43 @@ export function importExpenseCalculatorCsv(input: string, options: ExpenseImport
   if (records.length < 1) throw new CsvFormatError('empty');
   if (records.length - 1 > MAX_CSV_ROWS) throw new CsvFormatError('tooManyRows');
   const index = new Map<Column, number>();
+  const languages: Record<Language, number> = { en: 0, fi: 0 };
   records[0]!.fields.forEach((h, i) => {
-    const c = ALIASES.get(normalizeHeader(h));
-    if (c && !index.has(c)) index.set(c, i);
+    const alias = ALIASES.get(normalizeHeader(unescapeField(h)));
+    if (alias && !index.has(alias.column)) {
+      index.set(alias.column, i);
+      languages[alias.language]++;
+    }
   });
+  const format: Language = languages.fi > languages.en ? 'fi' : 'en';
   const headers = EXPENSE_CALCULATOR_HEADERS[language];
   for (const required of ['name', 'type'] as const) if (!index.has(required)) throw new CsvFormatError('missingColumn', headers[required]);
 
-  const rows: PlannedItem[] = [];
+  // The payments that earlier imports created, by name; the oldest one is updated when there are several.
+  const earlier = new Map<string, PlannedItem[]>();
+  const imported = options.items.filter((i) => i.source === 'expense-calculator').sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  for (const item of imported) {
+    const key = expenseKey(item.sourceRef || item.name);
+    earlier.set(key, [...(earlier.get(key) ?? []), item]);
+  }
+  const seen = new Set<string>();
+  /** Names of the file that are not imported, with the reason; names of rows with problems are not listed. */
+  const notImported = new Map<string, 'variable' | 'excluded' | null>();
+
+  const rows: ExpenseRow[] = [];
   const problems: RowProblem[] = [];
   const skipped: SkippedExpense[] = [];
   const created: { name: string; direction: 'out' }[] = [];
   const now = nowIso();
+  const resolveCategory = (categoryName: string): string | null => {
+    if (categoryName === '') return null;
+    const key = categoryName.toLocaleLowerCase();
+    const out = options.categories.filter((c) => c.direction === 'out');
+    const found = out.find((c) => c.name.toLocaleLowerCase() === key) ?? out.find((c) => c.id === DEFAULT_CATEGORY_WORDS[normalizeHeader(categoryName)]);
+    if (found) return found.id;
+    if (!created.some((c) => c.name.toLocaleLowerCase() === key)) created.push({ name: categoryName, direction: 'out' });
+    return `new:out:${key}`;
+  };
   for (const record of records.slice(1)) {
     const line = record.line;
     const get = (c: Column) => {
@@ -133,9 +250,10 @@ export function importExpenseCalculatorCsv(input: string, options: ExpenseImport
       return i === undefined ? '' : unescapeField(record.fields[i] ?? '').trim();
     };
     const rowProblems: RowProblem[] = [];
-    const name = get('name');
+    const name = get('name').replace(CONTROL, '');
     if (name === '') rowProblems.push({ line, column: headers.name, code: 'required', value: '' });
     if (name.length > LIMITS.name) rowProblems.push({ line, column: headers.name, code: 'tooLong', value: name.slice(0, 40) });
+    const key = expenseKey(name);
 
     const type = normalizeHeader(get('type'));
     const flag = (c: Column, fallback: boolean) => {
@@ -147,17 +265,24 @@ export function importExpenseCalculatorCsv(input: string, options: ExpenseImport
       return fallback;
     };
     const included = flag('included', true);
+    const skip = (reason: 'variable' | 'excluded') => {
+      if (rowProblems.length > 0) {
+        problems.push(...rowProblems);
+        notImported.set(key, null);
+        return;
+      }
+      skipped.push({ line, name, reason });
+      if (!notImported.has(key)) notImported.set(key, reason);
+    };
     if (type === 'variable' || type === 'muuttuva') {
-      if (rowProblems.length === 0) skipped.push({ line, name, reason: 'variable' });
-      else problems.push(...rowProblems);
+      skip('variable');
       continue;
     }
     if (type !== 'fixed' && type !== 'kiintea') {
       rowProblems.push({ line, column: headers.type, code: get('type') === '' ? 'required' : 'unknownValue', value: get('type') });
     }
     if (!included) {
-      if (rowProblems.length === 0) skipped.push({ line, name, reason: 'excluded' });
-      else problems.push(...rowProblems);
+      skip('excluded');
       continue;
     }
 
@@ -175,43 +300,109 @@ export function importExpenseCalculatorCsv(input: string, options: ExpenseImport
     const vat = rawVat === '' ? 0 : parseDecimal(rawVat, 4);
     if (vat === null || vat > 1_000_000) rowProblems.push({ line, column: headers.vat, code: 'invalidNumber', value: rawVat });
     const includesVat = flag('includesVat', false);
-    const notes = get('notes').slice(0, LIMITS.notes);
-    const categoryName = get('category').slice(0, LIMITS.name);
+    const notes = get('notes').replace(CONTROL, '').slice(0, LIMITS.notes);
+    const categoryName = get('category').replace(CONTROL, '').slice(0, LIMITS.name);
 
     if (rowProblems.length > 0 || amount === null || !months || paymentMonth === null || vat === null) {
       problems.push(...rowProblems);
+      notImported.set(key, null);
       continue;
     }
     // VAT rates have up to four decimals: 25.5 % is 255 000 millionths.
     const paid = options.addVat && !includesVat ? mulDivRound(amount, 1_000_000 + vat, 1_000_000) : amount;
     if (paid > LIMITS.maxAmount) {
       problems.push({ line, column: headers.amount, code: 'invalidAmount', value: rawAmount });
+      notImported.set(key, null);
       continue;
     }
-    let categoryId: string | null = null;
-    if (categoryName !== '') {
-      const key = categoryName.toLocaleLowerCase();
-      categoryId = options.categories.find((c) => c.direction === 'out' && c.name.toLocaleLowerCase() === key)?.id ?? `new:out:${key}`;
-      if (categoryId.startsWith('new:') && !created.some((c) => c.name.toLocaleLowerCase() === key)) created.push({ name: categoryName, direction: 'out' });
+    if (seen.has(key)) {
+      // Two expenses of the same name cannot both be matched again later: the first one is imported.
+      skipped.push({ line, name, reason: 'duplicate' });
+      continue;
+    }
+    seen.add(key);
+
+    const fileCategory = resolveCategory(categoryName);
+    const frequency = months === 12 ? 'yearly' : 'monthly';
+    const interval = months === 12 ? 1 : months;
+    const existing = earlier.get(key)?.[0] ?? null;
+    let item: PlannedItem;
+    const changes: ExpenseChange[] = [];
+    if (existing) {
+      // The file decides the name, amount, schedule, category and notes; the plan keeps the day of the month, the
+      // weekend rule, the end, the scenario and the scenarios that leave the payment out. An empty category or notes
+      // in the file keeps the payment's own.
+      let { date, recurrence } = existing;
+      const reschedule = !fitsSchedule(existing, months, paymentMonth);
+      if (reschedule) {
+        date = firstPaymentDate(options.openingDate, months, paymentMonth, ymd(existing.date).day);
+        // A payment that is in the file is still being paid: an end before the new first payment is dropped.
+        recurrence = { ...recurrence, frequency, interval, until: recurrence.until !== '' && recurrence.until < date ? '' : recurrence.until };
+      }
+      const categoryId = fileCategory ?? existing.categoryId;
+      const itemNotes = notes === '' ? existing.notes : notes;
+      if (existing.name !== name) changes.push('name');
+      if (existing.amount !== paid) changes.push('amount');
+      if (reschedule) changes.push('schedule');
+      if (existing.categoryId !== categoryId) changes.push('category');
+      if (existing.notes !== itemNotes) changes.push('notes');
+      item = { ...existing, name, amount: paid, date, recurrence, categoryId, notes: itemNotes, sourceRef: name };
+    } else {
+      item = {
+        id: newId(),
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        name,
+        direction: 'out',
+        amount: paid,
+        date: firstPaymentDate(options.openingDate, months, paymentMonth, options.dayOfMonth),
+        recurrence: { frequency, interval, until: '', count: 0, weekend: 'none' },
+        categoryId: fileCategory,
+        scenarioId: null,
+        notes,
+        source: 'expense-calculator',
+        sourceRef: name,
+      };
     }
     rows.push({
-      id: newId(),
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      name,
-      direction: 'out',
-      amount: paid,
-      date: firstPaymentDate(options.openingDate, months, paymentMonth, options.dayOfMonth),
-      recurrence: { frequency: months === 12 ? 'yearly' : 'monthly', interval: months === 12 ? 1 : months, until: '', count: 0, weekend: 'none' },
-      categoryId,
-      scenarioId: null,
-      notes,
-      source: 'expense-calculator',
-      sourceRef: name,
+      line,
+      action: existing ? (changes.length > 0 ? 'update' : 'unchanged') : 'create',
+      item,
+      existing,
+      changes,
+      period: months === 1 ? 'monthly' : months === 3 ? 'quarterly' : 'annual',
+      paymentMonth,
+      fileAmount: amount,
+      vatRate: vat,
+      vat: vat === 0 ? 'none' : includesVat ? 'included' : options.addVat ? 'added' : 'asWritten',
+      categoryName,
+      newCategory: item.categoryId?.startsWith('new:') ?? false,
     });
   }
-  return { rows, problems, skipped, newCategories: created, total: records.length - 1 };
+
+  const stale: StalePayment[] = [];
+  for (const [key, items] of earlier) {
+    if (seen.has(key)) {
+      // The oldest one is updated; the others were imported twice by earlier versions.
+      for (const item of items.slice(1)) stale.push({ item, reason: 'duplicate' });
+      continue;
+    }
+    const reason = notImported.get(key);
+    // An expense whose row has a problem is not listed: the file does not say what to do with it.
+    if (reason === null) continue;
+    for (const item of items) stale.push({ item, reason: reason ?? 'notInFile' });
+  }
+  stale.sort((a, b) => a.item.name.localeCompare(b.item.name));
+  return {
+    format,
+    rows,
+    problems,
+    skipped,
+    stale,
+    newCategories: created.filter((c) => rows.some((r) => r.item.categoryId === `new:out:${c.name.toLocaleLowerCase()}`)),
+    total: records.length - 1,
+  };
 }
 
 /** Which planned payments Expense Calculator can take as fixed expenses, and how. */

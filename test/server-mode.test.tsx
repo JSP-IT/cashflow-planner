@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { baseScenario, defaultCategories, defaultSettings, newPlannedItem, sharedSettings } from '../src/domain/defaults';
+import type { PlannedItem } from '../src/domain/types';
 import { browser, CONFIG_URL, detectServerMode, SERVER_MODE_KEY, type Role } from '../src/session';
 import { Database } from '../src/storage/db';
 import { PREFS_KEY } from '../src/storage/remote';
@@ -202,6 +205,42 @@ describe('server mode', () => {
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]!.body).toMatchObject({ format: 'cashflow-planner-backup', items: [], actuals: [] });
     expect(await screen.findByText('All data deleted.')).toBeInTheDocument();
+  });
+
+  it('imports Expense Calculator’s file into the shared plan, updating the earlier import in the same change', async () => {
+    const monthly = { frequency: 'monthly' as const, interval: 1, until: '', count: 0, weekend: 'none' as const };
+    const earlier = {
+      ...newPlannedItem({ name: 'Workshop rent', direction: 'out', amount: 215_000, date: '2026-03-15', recurrence: monthly, categoryId: 'premises', source: 'expense-calculator', sourceRef: 'Workshop rent' }),
+      version: 3,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    server((method, url) => {
+      if (url === '/api/auth/status') return { body: status('editor') };
+      if (method === 'GET' && url === '/api/data') return { body: { ...plan(), items: [rent, earlier] } };
+      if (method === 'POST' && url === '/api/changes') return { body: { versions: {} } };
+      return undefined;
+    });
+    const u = await start();
+    await u.click(screen.getByRole('link', { name: 'Plan' }));
+    await u.click(await screen.findByRole('button', { name: 'From Expense Calculator' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import from Expense Calculator' });
+    const file = 'expense-calculator-updated-en.csv';
+    await u.upload(within(dialog).getByLabelText('CSV file'), new File([readFileSync(resolve('samples', file), 'utf8')], file, { type: 'text/csv' }));
+    const rows = within(await within(dialog).findByRole('table', { name: 'Payments from the file' })).getAllByRole('row', { name: /Workshop rent/ });
+    // The payment entered by hand with the same name is not touched.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Updated: amount, notes');
+    await u.click(within(dialog).getByRole('button', { name: 'Import and update (6)' }));
+    expect(await screen.findByText('Imported from Expense Calculator: 5 new, 1 updated, 0 removed.')).toBeInTheDocument();
+
+    type Body = { put?: { items?: PlannedItem[]; categories?: unknown[] }; base: Record<string, number> };
+    await waitFor(() => expect(writes().some((w) => (w.body as Body).put?.items)).toBe(true));
+    const change = writes().find((w) => (w.body as Body).put?.items)!.body as Body;
+    expect(change.put!.items).toHaveLength(6);
+    expect(change.put!.items!.find((i) => i.id === earlier.id)).toMatchObject({ amount: 225_000, notes: 'New lease from January', source: 'expense-calculator' });
+    expect(change.put!.items!.some((i) => i.id === rent.id)).toBe(false);
+    expect(change.base).toEqual({ [`items:${earlier.id}`]: 3 });
   });
 
   it('signs out at the provider', async () => {

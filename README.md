@@ -42,6 +42,7 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 - [Calculations and rounding](#calculations-and-rounding)
 - [CSV import and export](#csv-import-and-export)
 - [Quotation Calculator and Expense Calculator](#quotation-calculator-and-expense-calculator)
+  - [Importing from Expense Calculator](#importing-from-expense-calculator)
 - [Backups, storage and offline use](#backups-storage-and-offline-use)
 - [Example company and sample files](#example-company-and-sample-files)
 - [Server mode](#server-mode)
@@ -127,13 +128,13 @@ docker compose up -d --build
 Open http://localhost:8080 (set `PORT=9000` to use another port). A ready-made image is published for every release:
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.3
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.4
 ```
 
 Without any settings the container runs in local mode; for a shared plan with single sign-on see
 [Server mode](#server-mode).
 
-**From a release:** download `cashflow-planner-v0.3.0.zip` from the
+**From a release:** download `cashflow-planner-v0.4.0.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -208,9 +209,41 @@ are in [docs/integrations.md](docs/integrations.md).
   on the last day of validity plus the payment term, for example in a scenario of their own.
 - **From [Expense Calculator](https://github.com/JSP-IT/expense-calculator):** its expense CSV. Fixed expenses become
   monthly, quarterly or yearly payments on the day you choose, with VAT added so that the plan shows what is paid.
+  Importing a newer file updates them; see [Importing from Expense Calculator](#importing-from-expense-calculator).
 - **To Expense Calculator:** the recurring payments as the same CSV, as fixed expenses.
 
 There is no network connection between the applications: you move the files.
+
+### Importing from Expense Calculator
+
+Expense Calculator is where you work out your running costs (rent, leasing, salaries, subscriptions); Cashflow
+Planner needs the same costs as planned payments. Instead of typing them again:
+
+1. In Expense Calculator, export the expenses of a scenario as CSV (Finnish or English, as it writes them).
+2. In Cashflow Planner, **Plan → From Expense Calculator**, choose the file, the day of the month for new payments
+   and whether VAT is added to amounts entered without VAT (by default it is: the plan shows what leaves the bank).
+3. The preview recognises the file by its columns and shows, for every expense, the amount paid, how often it repeats
+   (monthly, quarterly or yearly), the first payment, the category and how its VAT was handled, and whether it
+   becomes a **new** payment, **updates** one imported earlier (and what changes) or is **unchanged**. Variable and
+   excluded expenses are listed with the reason, and rows with problems with their line numbers.
+4. **Import and update** saves it all in one change.
+
+**Importing again** after your costs change updates the payments that earlier imports created, matched by the
+expense's name, instead of adding them twice. The file decides the name, amount, schedule, category and notes (an
+empty category or notes keeps the payment's own); what you set in the plan stays: the day of the month, the weekend
+rule, the end, the scenario and the scenarios that leave the payment out. **Payments you added yourself are never
+changed**, even when they have the same name.
+
+**Expenses no longer in the file** (deleted, renamed, now variable or excluded in Expense Calculator) are listed in
+the preview. They stay in the plan unless you tick **Remove these payments from the plan**: an expense that is only
+missing from one scenario's export should not silently disappear from your cash flow.
+
+It works the same in the browser and in server mode (editors and administrators), without a network connection or
+signing in to Expense Calculator, and both applications keep working on their own. The file may be at most 2 MB and
+5,000 rows. The full rules are in [docs/integrations.md](docs/integrations.md#expense-calculator--recurring-payments);
+[samples/expense-calculator-en.csv](samples/expense-calculator-en.csv) and
+[samples/expense-calculator-updated-en.csv](samples/expense-calculator-updated-en.csv) show a first file and an
+updated one.
 
 ## Backups, storage and offline use
 
@@ -245,7 +278,8 @@ The [samples](samples) folder contains files made with the example company:
 - [cashflow-report-en.pdf](samples/cashflow-report-en.pdf) and [cashflow-report-fi.pdf](samples/cashflow-report-fi.pdf):
   the printed report.
 - [quotation-calculator-export.json](samples/quotation-calculator-export.json),
-  [expense-calculator-en.csv](samples/expense-calculator-en.csv), [expense-calculator-fi.csv](samples/expense-calculator-fi.csv)
+  [expense-calculator-en.csv](samples/expense-calculator-en.csv), [expense-calculator-fi.csv](samples/expense-calculator-fi.csv),
+  [expense-calculator-updated-en.csv](samples/expense-calculator-updated-en.csv) (the same costs a few months later)
   and [to-expense-calculator-en.csv](samples/to-expense-calculator-en.csv): files for and from the other applications.
 
 The company, people, customers and figures are invented.
@@ -283,7 +317,7 @@ Then run the image with the settings and a volume for the database, behind a rev
 ```yaml
 services:
   cashflow-planner:
-    image: ghcr.io/jsp-it/cashflow-planner:0.3
+    image: ghcr.io/jsp-it/cashflow-planner:0.4
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
