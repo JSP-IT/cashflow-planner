@@ -21,6 +21,9 @@ const ADMIN = person('sub-admin', 'admin@example.com', CLIENT_ID, 'admin');
 const call = (t: TestApp, method: 'GET' | 'POST' | 'DELETE', url: string, token?: string, lang = 'en') =>
   t.app.inject({ method, url, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'accept-language': lang } });
 
+/** The plan's category names by id. */
+const namesById = (data: SharedData) => Object.fromEntries(data.categories.map((c) => [c.id, c.name]));
+
 const count = (t: TestApp, sql: string) => (t.db.prepare(sql).get() as { n: number }).n;
 
 describe('suite demo data: access', () => {
@@ -140,6 +143,64 @@ describe('suite demo data', () => {
     expect(data.settings.version).toBe(3);
     expect(count(t, 'SELECT COUNT(*) AS n FROM users WHERE demo = 1')).toBe(0);
     expect(count(t, 'SELECT COUNT(*) AS n FROM records WHERE demo = 1')).toBe(0);
+  });
+
+  it("gives the default categories and the base plan the example's language when the plan was started in another one", async () => {
+    const t = await makeApp(serverConfig(provider), NOW);
+    const admin = await provider.sign(ADMIN);
+    // An English-speaking person opens the app first: the defaults are in English. One category is renamed.
+    const editor = await as(t, provider, 'editor');
+    const before = (await editor.get('/api/data')).json() as SharedData;
+    expect(before.categories.find((c) => c.id === 'taxes')!.name).toBe('Taxes and VAT');
+    const own = { ...before.categories.find((c) => c.id === 'premises')!, name: 'Workshop', version: 2 };
+    expect((await editor.post('/api/changes', { put: { categories: [own] }, base: { 'categories:premises': 1 } })).statusCode).toBe(200);
+    await call(t, 'POST', '/api/suite/demo', admin, 'en');
+
+    // The Finnish example data: the Finnish default names, but the organisation's own name stays.
+    expect((await call(t, 'POST', '/api/suite/demo?tz=Europe/Helsinki', admin, 'fi')).statusCode).toBe(200);
+    const data = (await editor.get('/api/data')).json() as SharedData;
+    expect(namesById(data)).toEqual({
+      sales: 'Myynti',
+      'other-income': 'Muut tulot',
+      salaries: 'Palkat',
+      premises: 'Workshop',
+      purchases: 'Ostot',
+      taxes: 'Verot ja ALV',
+      loans: 'Lainat ja rahoitus',
+      'other-costs': 'Muut kulut',
+    });
+    expect(data.categories.find((c) => c.id === 'taxes')).toMatchObject({ version: 2 });
+    expect(data.scenarios[0]).toMatchObject({ name: 'Perussuunnitelma', description: 'Suunnitelma sellaisenaan, ilman muutoksia.', version: 2 });
+    for (const kind of ['categories', 'scenarios'] as const) {
+      for (const r of data[kind]) {
+        const row = t.db.prepare('SELECT version, updated_at FROM records WHERE kind = ? AND id = ?').get(kind, r.id) as Record<string, unknown>;
+        expect([r.version, r.updatedAt]).toEqual([row.version, row.updated_at]);
+      }
+    }
+
+    // The dashboard's agenda and feed name the categories in Finnish, and the renaming is nobody's activity: only the
+    // editor's own renaming is.
+    const agenda = (await call(t, 'GET', '/api/suite/agenda?from=2026-11-01&to=2026-12-31&tz=Europe/Helsinki', admin, 'fi')).json();
+    const details = agenda.items.map((i: { detail?: string }) => i.detail ?? '');
+    expect(details.some((d: string) => d.endsWith(' · Verot ja ALV'))).toBe(true);
+    expect(details.filter((d: string) => /Taxes|Salaries|Sales|Purchases|Loans|Other/.test(d))).toEqual([]);
+    const feed = (await call(t, 'GET', `/api/suite/feed?date=${TODAY}&tz=Europe/Helsinki`, admin, 'fi')).json();
+    expect(feed.items.map((i: { title: string }) => i.title).filter((title: string) => title.startsWith('Luokkia muutettu'))).toEqual(['Luokkia muutettu: Workshop']);
+
+    // English example data again: the English names come back; removing the data keeps the names.
+    await call(t, 'POST', '/api/suite/demo', admin, 'en');
+    expect(namesById((await editor.get('/api/data')).json() as SharedData)).toEqual({
+      sales: 'Sales',
+      'other-income': 'Other income',
+      salaries: 'Salaries',
+      premises: 'Workshop',
+      purchases: 'Purchases',
+      taxes: 'Taxes and VAT',
+      loans: 'Loans and financing',
+      'other-costs': 'Other costs',
+    });
+    await call(t, 'DELETE', '/api/suite/demo', admin);
+    expect(namesById((await editor.get('/api/data')).json() as SharedData)).toMatchObject({ taxes: 'Taxes and VAT', premises: 'Workshop' });
   });
 
   it('leaves settings that the organisation has set as they are, also after removal', async () => {

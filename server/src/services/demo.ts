@@ -5,7 +5,8 @@
 //
 // Every record the demo adds is marked (records.demo, users.demo), so that it can be removed again without touching
 // real data. The default categories and the base plan are shared with the organisation's own plan and are not added
-// twice. The plan settings are filled in only while they are still the defaults of a new plan; their earlier data is
+// twice; those that still have their default names in another language (the plan was started in that language) are
+// given the names in the example's language, so that the example reads in one language. The plan settings are filled in only while they are still the defaults of a new plan; their earlier data is
 // kept in records.demo_original and put back on removal, unless someone has changed them since. Demo people have no
 // single sign-on subject, an address under the reserved .invalid domain, and are deactivated: nobody can sign in as
 // them or be linked to them.
@@ -13,7 +14,19 @@ import type { Db } from '../db/database.ts';
 import { transaction } from '../db/database.ts';
 import { HttpError } from '../http.ts';
 import type { Role } from '../auth/sessions.ts';
-import { BASE_SCENARIO_ID, LIMITS, sampleData, sharedSettings, type Language, type Scenario, type SharedSettings } from '../shared.ts';
+import {
+  BASE_SCENARIO_ID,
+  baseScenario,
+  defaultCategories,
+  LANGUAGES,
+  LIMITS,
+  sampleData,
+  sharedSettings,
+  type Category,
+  type Language,
+  type Scenario,
+  type SharedSettings,
+} from '../shared.ts';
 import { addDays, dateInZone, instantInZone, startOfDayInZone } from './dates.ts';
 import { SETTINGS_ID } from './records.ts';
 
@@ -91,6 +104,42 @@ function isDefaultSettings(s: SharedSettings): boolean {
 }
 
 /**
+ * Gives the default categories and the base plan their names in `lang` when they still have the default names of
+ * another language. They stay the organisation's own records; the change is the app's own, so it is nobody's activity
+ * in the dashboard's feed, and its new version tells the clients to load them again.
+ */
+export function translateDefaults(db: Db, lang: Language, now: Date): void {
+  const ts = now.toISOString();
+  const others = LANGUAGES.filter((l) => l !== lang);
+  const rows = (kind: string) => db.prepare('SELECT id, data, version FROM records WHERE kind = ?').all(kind) as { id: string; data: string; version: number }[];
+  const write = db.prepare('UPDATE records SET data = ?, version = ?, updated_at = ?, updated_by = NULL WHERE kind = ? AND id = ?');
+  const rename = (kind: string, row: { id: string; version: number }, data: object) => {
+    const version = row.version + 1;
+    write.run(JSON.stringify({ ...data, version, updatedAt: ts }), version, ts, kind, row.id);
+  };
+
+  const wanted = new Map(defaultCategories(lang).map((c) => [c.id, c]));
+  const otherNames = others.map((l) => new Map(defaultCategories(l).map((c) => [c.id, c.name])));
+  for (const row of rows('categories')) {
+    const target = wanted.get(row.id);
+    const category = JSON.parse(row.data) as Category;
+    if (!target || category.name === target.name || category.direction !== target.direction) continue;
+    if (otherNames.some((names) => names.get(row.id) === category.name)) rename('categories', row, { ...category, name: target.name });
+  }
+
+  const base = rows('scenarios').find((r) => r.id === BASE_SCENARIO_ID);
+  if (!base) return;
+  const scenario = JSON.parse(base.data) as Scenario;
+  const { name, description } = baseScenario(lang);
+  if (scenario.name === name && scenario.description === description) return;
+  const isDefault = others.some((l) => {
+    const other = baseScenario(l);
+    return scenario.name === other.name && scenario.description === other.description;
+  });
+  if (isDefault) rename('scenarios', base, { ...scenario, name, description });
+}
+
+/**
  * Removes every demo record and nothing else, as the app's own pages would: a real scenario that leaves out a demo
  * payment no longer does, and a demo category or scenario that real payments use is kept as the organisation's own.
  * Settings that the demo filled in get their earlier data back, unless someone has changed them since (then they are
@@ -157,6 +206,7 @@ export function addDemo(db: Db, opts: { userId: number; lang: Language; tz: stri
   return transaction(db, () => {
     removeDemo(db, userId, now);
     opts.ensureDefaults(lang);
+    translateDefaults(db, lang, now);
     const ts = now.toISOString();
     const sample = sampleData(lang, today);
     const scenarios = sample.scenarios.filter((s) => s.id !== BASE_SCENARIO_ID);
