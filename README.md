@@ -7,6 +7,8 @@
 ![React 19](https://img.shields.io/badge/React-19-149eca)
 ![Vite](https://img.shields.io/badge/Vite-8-646cff)
 
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Cashflow Planner also works on its own, as described below.
+
 Plan the **cash flow of a small business** in the browser. Start from the money in the bank, add the **income you
 expect** and the **payments you must make**, once or **repeating** weekly, monthly, quarterly or yearly, and see the
 balance **day by day** in **monthly and weekly forecasts**. Cashflow Planner **warns you before the balance turns
