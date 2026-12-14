@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- **The suite's example data in one language:** when the plan was started in another language (for example by
+  English example data or an English-speaking person), the Finnish example data kept the English default categories
+  and base plan, so the suite dashboard showed Finnish payments as "5 200,00 € · Taxes and VAT". Adding the example
+  data now gives the default categories and the base plan the names of the example's language while they still have
+  the default names of another language. Categories the organisation has renamed are left as they are, and the
+  renaming is not shown as anyone's change in the dashboard's feed.
+
 ## [0.5.0] - 2026-12-13
 
 In server mode the forecast can show the expected payments of other JSP-IT Business Suite apps: quotations from
