@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
 ### Fixed
 
 - **The suite's example data in one language:** when the plan was started in another language (for example by
@@ -207,7 +209,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.2.0...v0.3.0
