@@ -290,6 +290,7 @@ The [samples](samples) folder contains files made with the example company:
 - [cashflow-report-en.pdf](samples/cashflow-report-en.pdf) and [cashflow-report-fi.pdf](samples/cashflow-report-fi.pdf):
   the printed report.
 - [quotation-calculator-export.json](samples/quotation-calculator-export.json),
+  [quotation-calculator-export-fi.json](samples/quotation-calculator-export-fi.json) (the same quotations in Finnish),
   [expense-calculator-en.csv](samples/expense-calculator-en.csv), [expense-calculator-fi.csv](samples/expense-calculator-fi.csv),
   [expense-calculator-updated-en.csv](samples/expense-calculator-updated-en.csv) (the same costs a few months later)
   and [to-expense-calculator-en.csv](samples/to-expense-calculator-en.csv): files for and from the other applications.
