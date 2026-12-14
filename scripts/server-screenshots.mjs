@@ -5,7 +5,10 @@
 // (configuration, the signed-in person and the shared plan), so no single sign-on provider is needed. Uses
 // playwright-core and the locally installed Microsoft Edge (set BROWSER_CHANNEL=chrome for Google Chrome, or
 // BROWSER_CHANNEL=chromium for Playwright's own browser). A second argument takes only the screenshots whose names
-// contain it, for example `linked`.
+// contain it, for example `linked`. Set SCREENSHOT_DATE (for example 2026-12-13) to take them as on that day.
+// One run takes both languages: every English image also gets a Finnish twin with the same file name in
+// docs/screenshots/fi/, with the same example company and the same records in Finnish. Images named -fi are Finnish
+// only.
 import { chromium } from 'playwright-core';
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +17,11 @@ const base = process.argv[2] ?? 'http://localhost:4173/';
 const only = process.argv[3] ?? '';
 const wanted = (name) => name.includes(only);
 const shots = fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
-await mkdir(shots, { recursive: true });
+await mkdir(`${shots}fi`, { recursive: true });
 
 const problems = [];
 const desktop = { viewport: { width: 1440, height: 1000 } };
+const fixedTime = process.env.SCREENSHOT_DATE ? new Date(`${process.env.SCREENSHOT_DATE}T10:00:00`) : null;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
 const suiteUrl = 'https://suite.example.com';
 const provider = 'JSP-IT Business Suite';
@@ -25,6 +29,7 @@ const provider = 'JSP-IT Business Suite';
 async function context(locale, colorScheme) {
   const ctx = await browser.newContext({ ...desktop, locale, colorScheme, acceptDownloads: true, serviceWorkers: 'block' });
   const page = await ctx.newPage();
+  if (fixedTime) await page.clock.setFixedTime(fixedTime);
   // The service worker is blocked so that the browser answers the API; the page says so in a warning.
   const expected = (text) => text.includes('Service Worker registration blocked');
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !expected(m.text()) && problems.push(`[${locale}] console ${m.type()}: ${m.text()}`));
@@ -83,9 +88,26 @@ function planDay(settings, months, day) {
   return d.toISOString().slice(0, 10);
 }
 
+/** The texts of the invented records of the other apps, in English and in Finnish. */
+const LINKED_TEXTS = {
+  'en-GB': {
+    office: ['Office refurbishment', 'Example Offices Ltd'],
+    bathroom: ['Bathroom renovation', 'Example Homes Ltd'],
+    facade: ['Facade repair', 'Northbay Properties'],
+    lease: ['Storage unit lease', 'Example Storage Ltd'],
+  },
+  'fi-FI': {
+    office: ['Toimiston peruskorjaus', 'Esimerkkitoimistot Oy'],
+    bathroom: ['Kylpyhuoneremontti', 'Esimerkkikodit Oy'],
+    facade: ['Julkisivukorjaus', 'Pohjoislahden Kiinteistöt Oy'],
+    lease: ['Varastotilan vuokra', 'Esimerkkivarasto Oy'],
+  },
+};
+
 /** What Quotation Calculator and Contract Reminder could answer for the example company (invented records). */
-function linkedAnswer(settings) {
-  const fetchedAt = new Date().toISOString();
+const linkedAnswerIn = (locale) => (settings) => linkedAnswer(settings, LINKED_TEXTS[locale]);
+function linkedAnswer(settings, texts) {
+  const fetchedAt = (fixedTime ?? new Date()).toISOString();
   const quote = (id, title, counterparty, status, probability, amount, date) => ({
     id: `quote:${id}`,
     source: `quote:${id}`,
@@ -106,8 +128,8 @@ function linkedAnswer(settings) {
     date: planDay(settings, n, 1),
     amount: 89_000,
     vat: 18_088,
-    title: 'Storage unit lease',
-    counterparty: 'Example Storage Ltd',
+    title: texts.lease[0],
+    counterparty: texts.lease[1],
     status: n < 6 ? 'active' : 'ending',
     probability: null,
     url: 'https://contracts.example.com/#/contracts/12',
@@ -124,9 +146,9 @@ function linkedAnswer(settings) {
         fetchedAt,
         stale: false,
         items: [
-          quote(41, 'Office refurbishment', 'Example Offices Ltd', 'accepted', 100, 3_137_500, planDay(settings, 1, 18)),
-          quote(44, 'Bathroom renovation', 'Example Homes Ltd', 'sent', null, 1_240_000, planDay(settings, 2, 9)),
-          quote(46, 'Facade repair', 'Northbay Properties', 'sent', null, 2_480_000, planDay(settings, 3, 2)),
+          quote(41, ...texts.office, 'accepted', 100, 3_137_500, planDay(settings, 1, 18)),
+          quote(44, ...texts.bathroom, 'sent', null, 1_240_000, planDay(settings, 2, 9)),
+          quote(46, ...texts.facade, 'sent', null, 2_480_000, planDay(settings, 3, 2)),
         ],
       },
       { app: 'contract-reminder', name: 'Contract Reminder', state: 'ok', currency: settings.currency, fetchedAt, stale: false, items: lease },
@@ -134,13 +156,20 @@ function linkedAnswer(settings) {
   };
 }
 
+/** The user interface texts the script uses, and where each language's images go. */
+const LANGUAGES = [
+  { locale: 'en-GB', dir: '', winProbability: 'Win probability', counted: /counted$/ },
+  { locale: 'fi-FI', dir: 'fi/', winProbability: 'Voittotodennäköisyys', counted: /laskettu$/ },
+];
+
 for (const scheme of ['light', 'dark']) {
   const suffix = scheme === 'dark' ? '-dark' : '';
 
-  if (wanted(`server-overview${suffix}.png`)) {
-    const signedIn = await serverPage('en-GB', scheme, admin);
+  for (const { locale, dir } of LANGUAGES) {
+    if (!wanted(`server-overview${suffix}.png`)) continue;
+    const signedIn = await serverPage(locale, scheme, admin);
     await signedIn.page.waitForSelector('.stats');
-    await save(signedIn.page, `server-overview${suffix}.png`);
+    await save(signedIn.page, `${dir}server-overview${suffix}.png`);
     await signedIn.ctx.close();
   }
 
@@ -153,22 +182,25 @@ for (const scheme of ['light', 'dark']) {
     await reader.ctx.close();
   }
 
-  if (wanted(`server-sign-in${suffix}.png`)) {
-    const out = await serverPage('en-GB', scheme, null, { signedOut: true });
+  for (const { locale, dir } of LANGUAGES) {
+    if (!wanted(`server-sign-in${suffix}.png`)) continue;
+    const out = await serverPage(locale, scheme, null, { signedOut: true });
     await out.page.waitForSelector('.sign-in-card');
-    await save(out.page, `server-sign-in${suffix}.png`);
+    await save(out.page, `${dir}server-sign-in${suffix}.png`);
     await out.ctx.close();
   }
 
-  if (wanted(`server-linked${suffix}.png`)) {
-    const linked = await serverPage('en-GB', scheme, admin, { linked: linkedAnswer });
+  for (const { locale, dir, winProbability, counted } of LANGUAGES) {
+    if (!wanted(`server-linked${suffix}.png`)) continue;
+    const bathroom = new RegExp(LINKED_TEXTS[locale].bathroom[0]);
+    const linked = await serverPage(locale, scheme, admin, { linked: linkedAnswerIn(locale) });
     await linked.page.goto(`${base}#/plan`);
     const section = linked.page.locator('.linked-payments');
-    await section.getByRole('row', { name: /Bathroom renovation/ }).waitFor();
-    await section.getByRole('row', { name: /Bathroom renovation/ }).getByLabel('Win probability').fill('60');
-    await section.getByRole('row', { name: /Bathroom renovation/ }).getByLabel('Win probability').press('Enter');
-    await section.getByText(/counted$/).first().waitFor();
-    await save(linked.page, `server-linked${suffix}.png`, section);
+    await section.getByRole('row', { name: bathroom }).waitFor();
+    await section.getByRole('row', { name: bathroom }).getByLabel(winProbability).fill('60');
+    await section.getByRole('row', { name: bathroom }).getByLabel(winProbability).press('Enter');
+    await section.getByText(counted).first().waitFor();
+    await save(linked.page, `${dir}server-linked${suffix}.png`, section);
     await linked.ctx.close();
   }
 }

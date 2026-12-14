@@ -61,7 +61,9 @@ local and server mode.
   light and dark (the browser tests check this with axe-core).
 - **Dependencies:** only add a dependency when it is clearly needed. Its licence must be on the allow list in
   `scripts/check-licenses.mjs`.
-- **Screenshots:** when the user interface changes visibly, update them with `scripts/screenshots.mjs`.
+- **Screenshots:** when the user interface changes visibly, update them with `scripts/screenshots.mjs` (and
+  `scripts/server-screenshots.mjs` for server mode). One run takes the English images and their Finnish twins in
+  `docs/screenshots/fi/` (same file names, same example company). `SCREENSHOT_DATE` takes them as on a given day.
 
 ## Commit messages
 
