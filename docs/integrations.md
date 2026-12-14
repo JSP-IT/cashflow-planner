@@ -80,7 +80,8 @@ scenario they belong to (all scenarios, or one, for example "if the open quotati
 - Importing the same file again later adds only the quotations that were not imported yet. A quotation whose
   amount or date changed must be edited (or deleted and imported again) by hand.
 
-An example file: [samples/quotation-calculator-export.json](../samples/quotation-calculator-export.json).
+An example file: [samples/quotation-calculator-export.json](../samples/quotation-calculator-export.json), and the same
+quotations in Finnish: [samples/quotation-calculator-export-fi.json](../samples/quotation-calculator-export-fi.json).
 
 ## Expense Calculator → recurring payments
 

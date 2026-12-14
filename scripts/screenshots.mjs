@@ -87,6 +87,7 @@ const LANGUAGES = {
     newPayment: 'Office cleaning',
     fromQuotation: 'From Quotation Calculator',
     quotationFile: 'Export document (JSON)',
+    quotationSample: 'quotation-calculator-export.json',
     quotationSent: 'Sent quotations, from the last day of validity',
     scenario: 'Scenario',
     lateScenario: 'Customers pay three weeks late',
@@ -105,6 +106,7 @@ const LANGUAGES = {
     newPayment: 'Toimiston siivous',
     fromQuotation: 'Tarjouslaskurista',
     quotationFile: 'Vientiasiakirja (JSON)',
+    quotationSample: 'quotation-calculator-export-fi.json',
     quotationSent: 'Lähetetyt tarjoukset voimassaolon viimeisestä päivästä',
     scenario: 'Skenaario',
     lateScenario: 'Asiakkaat maksavat kolme viikkoa myöhässä',
@@ -133,7 +135,7 @@ async function lightSet(language) {
   await dialog.getByRole('button', { name: t.cancel }).click();
 
   await page.getByRole('button', { name: t.fromQuotation }).click();
-  await page.getByRole('dialog').getByLabel(t.quotationFile).setInputFiles(`${samples}quotation-calculator-export.json`);
+  await page.getByRole('dialog').getByLabel(t.quotationFile).setInputFiles(`${samples}${t.quotationSample}`);
   await page.getByRole('dialog').getByText(t.quotationSent).click();
   await save(page, `${t.dir}quotation-import.png`);
   await page.getByRole('dialog').getByRole('button', { name: t.cancel }).click();
