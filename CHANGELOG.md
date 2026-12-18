@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-18
+
+### Changed
+
+- Updated lucide-react (the icons) to 1.91.0, and the development and test tools (Playwright, ESLint, jsdom, Testing
+  Library, Node.js types). No visible changes.
+
 ## [0.5.1] - 2026-12-14
 
 ### Fixed
@@ -209,7 +216,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.3.0...v0.4.0
