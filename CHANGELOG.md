@@ -6,10 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-25
+
 ### Changed
 
 - The new apps of JSP-IT Business Suite are shown by their names, JSP-StaffManager and JSP-Timesheet, and not by their
   ids.
+- Updated fastify to 5.12.10 (the server) and lucide-react to 1.94.0 (the icons), and the development and test tools (Vite,
+  Playwright, typescript-eslint, type packages).
 
 ## [0.5.2] - 2026-12-18
 
@@ -221,7 +225,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.4.0...v0.5.0
