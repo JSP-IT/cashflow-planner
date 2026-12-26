@@ -8,7 +8,7 @@ import { ZodError } from 'zod';
 import type { Config } from './config.ts';
 import type { Db } from './db/database.ts';
 import { OidcClient, PendingLogins } from './auth/oidc.ts';
-import { resolveSession, SESSION_COOKIE } from './auth/sessions.ts';
+import { fillSessionSids, resolveSession, SESSION_COOKIE } from './auth/sessions.ts';
 import { CSRF_HEADER, CSRF_VALUE, HttpError, parseCookies, type AppContext } from './http.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerDataRoutes } from './routes/data.ts';
@@ -104,6 +104,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (serverMode) {
     const db = deps.db!;
     const oidc = new OidcClient(config.oidc!);
+    fillSessionSids(db);
     // The suite bar calls the dashboard (SUITE_URL), and the forecast the other apps (SUITE_CASHFLOW_URLS), with the
     // person's own token (single sign-on is on in server mode). Only then are the tokens kept with the session. One
     // SuiteCalls for both, so that a session's token is refreshed once at a time.

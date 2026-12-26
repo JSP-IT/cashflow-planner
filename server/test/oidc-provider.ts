@@ -38,6 +38,8 @@ export interface FakeProvider {
   refreshDelayMs: number;
   /** Requests that reached the token endpoint. */
   tokenRequests: URLSearchParams[];
+  /** The key set: how often it was asked for, and `down` makes it answer 503. */
+  keys: { down: boolean; requests: number };
   close(): Promise<void>;
 }
 
@@ -62,6 +64,7 @@ export async function startProvider(clientSecret = 'test-secret'): Promise<FakeP
   const refreshes = new Map<string, IssuedTokens>();
   const state = { refreshDelayMs: 0 };
   const tokenRequests: URLSearchParams[] = [];
+  const keys = { down: false, requests: 0 };
   let issuer = '';
 
   const server: Server = createServer((req, res) => {
@@ -83,7 +86,10 @@ export async function startProvider(clientSecret = 'test-secret'): Promise<FakeP
         code_challenge_methods_supported: ['S256'],
       });
     }
-    if (req.method === 'GET' && path === '/jwks') return json(200, { keys: [jwk] });
+    if (req.method === 'GET' && path === '/jwks') {
+      keys.requests += 1;
+      return keys.down ? json(503, { error: 'temporarily_unavailable' }) : json(200, { keys: [jwk] });
+    }
     if (req.method === 'POST' && path === '/token') {
       let body = '';
       req.on('data', (chunk: Buffer) => (body += chunk.toString()));
@@ -138,6 +144,7 @@ export async function startProvider(clientSecret = 'test-secret'): Promise<FakeP
       state.refreshDelayMs = ms;
     },
     tokenRequests,
+    keys,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

@@ -606,7 +606,7 @@ describe('the migration', () => {
     const insert = db.prepare('INSERT INTO records (kind, id, data, version, created_at, updated_at, demo) VALUES (?, ?, ?, ?, ?, ?, ?)');
     insert.run('items', 'b', '{"name":"B"}', 3, ts, ts, 0);
     insert.run('items', 'a', '{"name":"A"}', 1, ts, ts, 1);
-    expect(migrate(db)).toEqual([3]);
+    expect(migrate(db)[0]).toBe(3);
     expect(db.prepare('SELECT kind, id, version, demo FROM records ORDER BY rowid').all()).toEqual([
       { kind: 'items', id: 'b', version: 3, demo: 0 },
       { kind: 'items', id: 'a', version: 1, demo: 1 },

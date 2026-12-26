@@ -2,6 +2,7 @@
 // SUITE_URL, a single sign-on session also keeps the person's provider tokens, encrypted with a key derived from the
 // raw session token, so that a copy of the database alone does not give them away.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
+import { decodeJwt } from 'jose';
 import type { Db } from '../db/database.ts';
 import type { ProviderTokens } from './oidc.ts';
 
@@ -61,7 +62,7 @@ export function createSession(db: Db, userId: number, policy: SessionPolicy, now
   const token = randomBytes(32).toString('base64url');
   const created = now.toISOString();
   const expires = new Date(now.getTime() + policy.maxHours * 3_600_000).toISOString();
-  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, id_token, provider_tokens) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, id_token, provider_tokens, sid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
     hashToken(token),
     userId,
     created,
@@ -69,6 +70,7 @@ export function createSession(db: Db, userId: number, policy: SessionPolicy, now
     expires,
     idToken,
     tokens ? sealTokens(token, tokens) : '',
+    sidOf(idToken),
   );
   // Opportunistic cleanup of expired sessions.
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(created);
@@ -119,4 +121,32 @@ export function setSessionProviderTokens(db: Db, token: string, tokens: Provider
 /** Deletes the session, and the provider tokens with it. */
 export function deleteSession(db: Db, token: string): void {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
+}
+
+/** The provider's session that a (verified) ID token belongs to, or '' when the provider does not tell it. */
+function sidOf(idToken: string): string {
+  try {
+    const { sid } = decodeJwt(idToken);
+    return typeof sid === 'string' ? sid : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Gives sessions from before the sid was stored their sid, from the ID token kept with them. */
+export function fillSessionSids(db: Db): void {
+  const rows = db.prepare("SELECT token_hash, id_token FROM sessions WHERE sid = '' AND id_token <> ''").all() as { token_hash: string; id_token: string }[];
+  const update = db.prepare('UPDATE sessions SET sid = ? WHERE token_hash = ?');
+  for (const row of rows) update.run(sidOf(row.id_token), row.token_hash);
+}
+
+/**
+ * Ends the sessions that came from the provider's session `sid` or, without it, all the sessions of the person with the
+ * provider's `subject` (every session comes from single sign-on). Their provider tokens go with them.
+ */
+export function endProviderSessions(db: Db, { sid, subject }: { sid: string; subject: string }): number {
+  const ended = sid
+    ? db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid)
+    : db.prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE oidc_subject = ?)').run(subject);
+  return Number(ended.changes);
 }

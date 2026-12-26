@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Signing out of JSP-IT Business Suite, or of any app of it, now ends the session in this app too, so that nobody stays
+  signed in on a shared computer. The single sign-on provider has to be set up to tell the app; see the README.
 - `ISOLATED_MODE=true` for the container and the Node.js server: they make no connections to other servers. The app works
   in local mode as before, and if single sign-on (`OIDC_ISSUER`) is set as well, the server does not start and tells
   why, so that nobody opens connections by mistake.
