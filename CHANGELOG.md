@@ -23,6 +23,7 @@ All notable changes to this project are documented in this file. The format is b
   before.
 - A shortage of cash that is already over is no longer listed as waiting in the dashboard's Today in JSP-IT Business Suite,
   and it no longer hides the next shortage ahead. Today now tells of the same shortage as the bell.
+- A grey smudge in the top left corner is gone: it was the shadow of the hidden link that skips to the content.
 
 ### Changed
 
