@@ -4,9 +4,9 @@
 // administrators can do something about (viewers only read the plan, so they get nothing).
 import type { Db } from '../db/database.ts';
 import type { Role } from '../auth/sessions.ts';
-import { formatMoney, type Forecast, type Language } from '../shared.ts';
-import { addDays, formatInZone, serverTimeZone } from './dates.ts';
-import { basePlan, clip, fill, formatDay, pageUrl } from './suite.ts';
+import { formatMoney, type Language } from '../shared.ts';
+import { formatInZone, serverTimeZone } from './dates.ts';
+import { basePlan, clip, fill, formatDay, pageUrl, shortageAhead } from './suite.ts';
 
 /** Without `since`: this many days back. */
 export const NOTIFICATION_DAYS = 30;
@@ -47,48 +47,6 @@ const canAct = (role: Role) => role === 'editor' || role === 'admin';
 /** The kinds the app can send to a person with this role, with translated labels. */
 export function notificationKinds(role: Role, lang: Language): { id: NotificationKind; label: string }[] {
   return canAct(role) ? [{ id: 'balance_below_minimum', label: clip(labels[lang].kind, 80) }] : [];
-}
-
-/** A stretch of days whose end-of-day balance is below the minimum balance (or below zero without one). */
-export interface Shortage {
-  /** The first day of the stretch. */
-  start: string;
-  /** The first day of the stretch the balance is below zero, or null. */
-  negative: string | null;
-  /** The lowest balance of the stretch and the first day it is reached. */
-  lowest: number;
-  lowestDate: string;
-}
-
-/**
- * The shortage that concerns the person now: the first stretch below the threshold (the minimum balance, or zero
- * without one) that has not ended before `today`, within the forecast's range. A stretch that began before today and
- * goes on keeps its start, so the notification stays the same from day to day. Null when there is none, or when the
- * forecast has ended.
- */
-export function shortageAhead(forecast: Forecast, minimumBalance: number, today: string): Shortage | null {
-  if (today > forecast.end) return null;
-  const threshold = Math.max(0, minimumBalance);
-  const below = (balance: number) => balance < threshold;
-  const days = forecast.daily;
-  for (let i = 0; i < days.length; i++) {
-    const day = days[i]!;
-    if (!below(day.balance) || (i > 0 && below(days[i - 1]!.balance))) continue;
-    const shortage: Shortage = { start: day.date, negative: null, lowest: day.balance, lowestDate: day.date };
-    let j = i;
-    for (; j < days.length && below(days[j]!.balance); j++) {
-      const d = days[j]!;
-      if (shortage.negative === null && d.balance < 0) shortage.negative = d.date;
-      if (d.balance < shortage.lowest) {
-        shortage.lowest = d.balance;
-        shortage.lowestDate = d.date;
-      }
-    }
-    // The stretch lasts until the day before the balance is back up, or to the end of the forecast.
-    const last = j < days.length ? addDays(days[j]!.date, -1) : forecast.end;
-    if (last >= today) return shortage;
-  }
-  return null;
 }
 
 /**

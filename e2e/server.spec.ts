@@ -57,7 +57,7 @@ test('an editor changes the shared plan; the change goes to the server with the 
   const changes = await playServer(context, 'editor');
   const page = await context.newPage();
   await page.goto('./#/plan');
-  await expect(page.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toHaveAttribute('href', SUITE);
+  await expect(page.getByRole('link', { name: 'JSP-IT Business Suite' })).toHaveAttribute('href', `${SUITE}/`);
   // The name gives way to the navigation on narrower screens; the email address is its title.
   await expect(page.locator('.user-name')).toHaveText('Sanna Lehtonen (editor)');
   await page.getByRole('button', { name: 'Add payment' }).click();
@@ -105,7 +105,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('./#/');
     const bell = page.getByRole('link', { name: 'Notifications, 3 unread' });
     await expect(bell).toHaveAttribute('href', `${SUITE}/notifications`);
-    await expect(page.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'JSP-IT Business Suite' })).toBeVisible();
     await expect(page.getByText('Warning:', { exact: true })).toBeVisible();
     await expect(page.getByText('Notice:', { exact: true })).toBeVisible();
     await axe(page, `suite bar ${scheme}`);
@@ -191,7 +191,7 @@ test('shows no bell when the server has no suite bar', async ({ browser }) => {
   await playServer(context, 'editor');
   const page = await context.newPage();
   await page.goto('./#/');
-  await expect(page.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'JSP-IT Business Suite' })).toBeVisible();
   await expect(page.locator('main h1')).toHaveCount(1);
   await expect(page.locator('.suite-bell')).toHaveCount(0);
   await expect(page.locator('.suite-banners')).toHaveCount(0);
@@ -233,3 +233,101 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// The header is fullest for an administrator with many unread notifications.
+const FULL_BAR = { ...BAR, unread: 120, unreadText: '120 unread', messages: [] };
+
+/**
+ * What is wrong with the header at the page's width: a part that is cut or outside the screen, two parts on top of each
+ * other, more rows than two, or a page that scrolls sideways.
+ */
+const headerProblems = (page: Page) =>
+  page.evaluate(() => {
+    const problems: string[] = [];
+    const shown = (e: HTMLElement) => e.checkVisibility() && e.getBoundingClientRect().width > 2;
+    const name = (e: HTMLElement) => `"${(e.textContent || e.getAttribute('aria-label') || e.className).trim()}"`;
+    const items = [...document.querySelectorAll<HTMLElement>('header a, header button, header select, header .save-status, header .user-name, header .suite-bell-badge')].filter(shown);
+    items.forEach((item, i) => {
+      const a = item.getBoundingClientRect();
+      if (a.left < 0 || a.right > innerWidth + 1) problems.push(`${name(item)} is outside the screen`);
+      if (item.scrollWidth > item.clientWidth + 6 && !item.matches('.suite-bell')) problems.push(`${name(item)} is cut`);
+      for (const other of items.slice(i + 1)) {
+        if (item.contains(other)) continue;
+        const b = other.getBoundingClientRect();
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) problems.push(`${name(item)} is on top of ${name(other)}`);
+      }
+    });
+    const height = document.querySelector('header')!.getBoundingClientRect().height;
+    if (height > 110) problems.push(`the header is ${height} px high`);
+    if (document.documentElement.scrollWidth > innerWidth) problems.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+    return problems;
+  });
+
+const WIDTHS = [320, 360, 390, 480, 560, 640, 700, 768, 820, 900, 1024, 1100, 1200, 1280, 1366, 1500, 1680, 1920];
+
+for (const [locale, name] of [['fi-FI', 'Kassavirtasuunnittelu'], ['en-GB', 'Cashflow Planner']] as const) {
+  test(`the header fits at every width for an administrator, the link to the suite first (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, serviceWorkers: 'block' });
+    await playServer(context, 'admin', { bar: FULL_BAR });
+    const page = await context.newPage();
+    await page.goto('./#/');
+    await expect(page.locator('.suite-bell-badge')).toHaveText('99+');
+    const problems: Record<number, string[]> = {};
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      const found = await headerProblems(page);
+      if (found.length) problems[width] = found;
+      // Visible at every width without opening a menu, before the app's name.
+      const link = page.getByRole('link', { name: 'JSP-IT Business Suite', exact: true });
+      await expect(link).toBeVisible();
+      const [suite, brand] = [await link.boundingBox(), await page.getByRole('link', { name, exact: true }).boundingBox()];
+      expect(suite!.x + suite!.width, `${width} px`).toBeLessThan(brand!.x);
+      if (process.env.HEADER_PICTURES) await page.screenshot({ path: `${process.env.HEADER_PICTURES}/${locale}-${width}.png`, clip: { x: 0, y: 0, width, height: 200 } });
+    }
+    expect(problems).toEqual({});
+    await context.close();
+  });
+}
+
+for (const locale of ['fi-FI', 'en-GB']) {
+  test(`no page is wider than the screen (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, serviceWorkers: 'block' });
+    await playServer(context, 'admin', { bar: FULL_BAR });
+    const page = await context.newPage();
+    const tooWide: string[] = [];
+    for (const path of ['/', '/plan', '/forecast', '/scenarios', '/actuals', '/report', '/settings']) {
+      await page.goto(`./#${path}`);
+      await expect(page.locator(`header nav a[href="#${path}"]`)).toHaveAttribute('aria-current', 'page');
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (pageWidth > width) tooWide.push(`${path} is ${pageWidth} px wide at ${width} px`);
+      }
+    }
+    expect(tooWide).toEqual([]);
+    await context.close();
+  });
+}
+
+test('on a phone the menu is behind a button, with the keyboard too', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
+  await playServer(context, 'admin', { bar: FULL_BAR });
+  const page = await context.newPage();
+  await page.goto('./#/');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const button = page.getByRole('button', { name: 'Menu', exact: true });
+  await expect(nav).toBeHidden();
+  await button.press('Enter');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link')).toHaveCount(7);
+  for (const link of await nav.getByRole('link').all()) await expect(link).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(nav).toBeHidden();
+  await expect(button).toBeFocused();
+  await button.click();
+  await nav.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(nav).toBeHidden();
+  await context.close();
+});

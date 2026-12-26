@@ -77,12 +77,14 @@ validating it.
     request bodies are size-limited. SQL uses bound parameters only. The database file is created with `0600`
     permissions.
   - The personal settings (language, scenario in use, periods) stay in the browser's `localStorage`.
+- **Isolated mode (from version 0.6.0):** with `ISOLATED_MODE=true` the server makes no outbound connections. It serves
+  local mode only; together with `OIDC_ISSUER`, or with any other value than `true` or `false`, it refuses to start.
 - **Offline copy:** a service worker stores the application's own files (not your data) in the browser's cache, so
   that the application opens without a network connection. It only handles requests to the site itself, and never
   the API or sign-in requests of server mode.
 - **Output:** all text is rendered through React, which escapes it, and the charts are SVG drawn by the application.
   ESLint refuses raw HTML in the source. A strict Content-Security-Policy (in [nginx.conf](nginx.conf), sent by the
-  server of the Docker image and by the preview server) allows scripts, styles, fonts, workers and the manifest only from the site itself,
+  server of the Docker image and by the preview server, and written in `index.html`) allows scripts, styles, fonts, workers and the manifest only from the site itself,
   images only from the site and `data:` or `blob:` URLs, no plugins, no framing and no form submissions.
 - **CSV import:** files are limited to 2 MB and 5,000 rows; every field is checked for length, amounts, dates and
   enumerations, and control characters are removed. Nothing is imported before the user confirms. **CSV export**
@@ -98,7 +100,8 @@ validating it.
 ## Deployment recommendations
 
 - Serve the application over HTTPS with the headers from [nginx.conf](nginx.conf), in particular the
-  Content-Security-Policy.
+  Content-Security-Policy. From version 0.6.0 `index.html` carries the same policy for hosts that send no headers, except
+  `frame-ancestors`, which works only as a header.
 - Do not add analytics or other third-party scripts: they would be able to read the plan in the browser.
 - In server mode, serve the app over HTTPS through a reverse proxy, keep `COOKIE_SECURE` on, keep the client secret
   in a file (`OIDC_CLIENT_SECRET_FILE`) rather than in the environment where possible, keep the `/data` volume on an
