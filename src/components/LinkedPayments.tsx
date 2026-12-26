@@ -65,7 +65,7 @@ function groupsOf(lines: LinkedLine[]): RecordGroup[] {
 
 /** What an app's state means for the person, or null when there is nothing to say. */
 function stateNote(source: LinkedSource, t: Translate, language: Language): string | null {
-  const app = appLabel(source, t);
+  const app = appLabel(source, language);
   const time = source.fetchedAt ? formatDateTime(source.fetchedAt, language) : '';
   switch (source.state) {
     case 'ok':
@@ -227,7 +227,7 @@ function StatusText({ status }: { status: string }) {
 /** Payments of a source app in the forecast. */
 function SourceBlock({ source, lines }: { source: LinkedSource; lines: LinkedLine[] }) {
   const { t, language } = useI18n();
-  const app = appLabel(source, t);
+  const app = appLabel(source, language);
   const groups = useMemo(() => groupsOf(lines), [lines]);
   const note = stateNote(source, t, language);
   const headingId = useId();

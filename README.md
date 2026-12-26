@@ -16,7 +16,7 @@ negative** or falls below the buffer you want to keep. Try **scenarios** (custom
 investment) side by side, record **actual payments** or import a bank statement and compare them with the plan, and
 print a **report** or save it as PDF. Plans move in and out as **CSV** and **JSON backups**, and accepted quotations
 from **Quotation Calculator** and fixed expenses from **Expense Calculator** can be imported. The interface is in
-**Finnish and English**, in light and dark.
+**Finnish and English**, in light and dark. In Finnish the app is called *Kassavirtasuunnittelu*.
 
 It works on its own, without a server, an account or any other application: the plan stays in your own browser, and
 after the first visit the page works **offline** too. An organisation can also share one plan on its own server with
@@ -246,7 +246,7 @@ Every integration is optional. Files work in both modes; the direct connections 
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | [CSV file](#importing-from-expense-calculator) | **In:** fixed expenses as recurring payments. **Out:** recurring payments as fixed expenses | None; works also in local mode |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Payments and balance warnings by day | **Out:** payments due, expected income and warnings | Server mode; `SUITE_AGENDA_URLS` in those apps, nothing here |
 | [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#jsp-it-business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
-| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications and the messages. **Out:** that a message was dismissed | `SUITE_URL` |
+| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications, the messages and the person's language. **Out:** that a message was dismissed, and the language the person chose here | `SUITE_URL` |
 | JSP-IT Business Suite dashboard | [Example data](#example-data), and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
 
 - **Quotation Calculator:** a renovation company has sent a quotation of €18,000. It appears in the forecast; when the
@@ -486,7 +486,7 @@ All settings are environment variables. None is needed in local mode.
 | `PUBLIC_URL` | – | The app's public address, for example `https://cashflow.example.com`. Required in server mode: the sign-in redirect addresses and the links of the suite summary, feed and agenda are built from it. |
 | `OIDC_CLIENT_ID` | `cashflow-planner` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret. Required in server mode, or `OIDC_CLIENT_SECRET_FILE`, a file that holds it. |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
 | `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the app's header. In server mode it also turns on the suite's bell and messages in the header (see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite)). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | Address at which the server itself reaches the dashboard, for example `http://portal:8080` inside the suite's network. `http` or `https`. Used only with `SUITE_URL` in server mode. |
 | `SUITE_CASHFLOW_URLS` | – | Comma-separated base addresses of the other suite apps whose expected payments the forecast shows, as the server reaches them, for example `http://quotes:8080,http://contracts:8080`. `http` or `https`, at most 20. Used only in server mode. See [Expected payments from other apps](#expected-payments-from-other-apps). |
@@ -524,7 +524,8 @@ every sign-in. With several roles the most privileged one counts.
 A person without any of the three roles gets a "no access" page. The server checks the role on every request; the
 web page only hides or disables what the role may not do. **Personal settings stay in each browser:** the interface
 language, the scenario in use on the pages and the weekly or monthly periods of the forecast. Everything else is
-shared.
+shared. With `SUITE_URL`, the language is the one the person has chosen in JSP-IT Business Suite, and choosing another
+in the app changes it in the whole suite.
 
 Every record has a version, and every change sends the versions it was based on. When someone else has changed the
 plan in between (or deleted a category or scenario the change uses), the whole change is refused, and the page loads
@@ -540,7 +541,7 @@ sign in again.
 - **Settings → Restore from backup**, for administrators, validates the file completely and then replaces the
   shared plan in one transaction (`POST /api/backup`). **A backup exported in local mode moves your plan to the
   server this way:** export it in the browser you used, open the app in server mode as an administrator and restore
-  it. The personal settings in the file (language, scenario in use and periods) become that administrator's own.
+  it. The scenario in use and the periods in the file become that administrator's own; the language does not change.
 - The whole state is the SQLite database in the `/data` volume. For a copy of the file while the app runs, use
   SQLite's online backup, for example
   `docker compose exec cashflow-planner node -e "new (require('node:sqlite').DatabaseSync)('/data/cashflow-planner.db').exec(\"VACUUM INTO '/data/backup.db'\")"`.
@@ -606,6 +607,12 @@ own access token, at `SUITE_INTERNAL_URL` (or `SUITE_URL`), waiting at most 3 se
 minute per person. "Dismiss" posts `POST /api/suite-bar/messages/<id>/dismiss` (with the `X-Requested-With` header),
 which the server forwards to the dashboard, so the message is gone in every app. The page asks again every five
 minutes while it is visible.
+
+The suite has one **language** for a person. The dashboard's links to `/auth/oidc/login` have `lang=fi` or `lang=en` beside
+`next`: the app sends it to the sign-in service as `ui_locales`, and the first page is already in it. The bar's answer
+has the language too, and an open page changes to it in place. When the person changes the language in the app,
+`PUT /api/suite-bar/language` tells it to the dashboard with the person's own token; if that fails, the app still
+changes. The language is only ever saved in the person's own browser, never in the shared plan.
 
 - For this the server keeps the person's access and refresh tokens from the sign-in with their session, encrypted
   with a key derived from the session cookie (which is not stored), never in the browser or the logs, refreshes the
@@ -766,13 +773,14 @@ The web page uses a small JSON API; every request needs the session cookie, and 
 | `POST /api/backup` | admin | Replaces the shared plan with a backup |
 | `GET /api/suite-bar` | viewer | The suite bar from the dashboard (`unread`, `unreadText`, `panelUrl`, `messages`), or 204 when there is none |
 | `POST /api/suite-bar/messages/<id>/dismiss` | viewer | Dismisses a suite message at the dashboard; always 204 |
+| `PUT /api/suite-bar/language` with `{language}` | viewer | Tells the suite the language (`fi` or `en`) the person chose in the app |
 | `GET /api/linked-payments` | viewer | The other apps' expected payments for the plan's days (`range`, `signIn`, and per app `app`, `name`, `state`, `currency`, `fetchedAt`, `stale`, `items` in cents); `?refresh=1` asks the apps now. 404 without `SUITE_CASHFLOW_URLS`. |
 | `GET /healthz` | – | Health check |
 
 Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints
 (`/api/suite/...`, see above) are separate: they take the provider's bearer access token instead of the session
 cookie and need no `X-Requested-With` header. They allow 600 requests a minute per client address and endpoint, as
-do the two suite bar routes, `GET /api/linked-payments` 300, and starting single sign-on and its callback 120 each;
+do the suite bar routes, `GET /api/linked-payments` 300, and starting single sign-on and its callback 120 each;
 beyond that the server answers
 429 with `Retry-After`. Behind a
 reverse proxy everyone shares the proxy's address, so these limits are for the whole organisation.
@@ -780,7 +788,7 @@ reverse proxy everyone shares the proxy's address, so these limits are for the w
 ## Deployment
 
 In local mode the application is a static site: `npm run build` (or a release archive) produces `index.html`, an `assets` folder,
-`sw.js`, `manifest.webmanifest` and `favicon.svg`. It uses relative paths and hash-based addresses (`#/forecast`),
+`sw.js`, `manifest.webmanifest`, `manifest.fi.webmanifest` and `favicon.svg`. It uses relative paths and hash-based addresses (`#/forecast`),
 so it works from any folder or subpath and needs no rewrite rules. Serve it over **HTTPS**: browsers keep IndexedDB
 data per origin (scheme, host and port), so keep the same address once people use it, and service workers (offline
 use) need HTTPS except on `localhost`.
@@ -812,7 +820,7 @@ cashflow.example.com {
     header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     header X-Content-Type-Options nosniff
     header Referrer-Policy no-referrer
-    @fresh path / /index.html /sw.js /manifest.webmanifest
+    @fresh path / /index.html /sw.js /manifest.webmanifest /manifest.fi.webmanifest
     header @fresh Cache-Control no-cache
 }
 ```

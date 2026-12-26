@@ -30,8 +30,7 @@ export const en = {
   'startup.serverFailedText': 'The plan is kept on your organisation’s server, which does not answer right now. Check the network connection and try again.',
   'startup.retry': 'Try again',
 
-  'nav.suite': 'JSP-IT Business Suite',
-  'nav.suiteShort': 'Suite',
+  'nav.suite': 'Business Suite',
   'suiteBar.notifications': 'Notifications',
   'suiteBar.info': 'Notice',
   'suiteBar.warning': 'Warning',
@@ -405,9 +404,9 @@ export const en = {
     'Replace the whole shared plan with the example company (a renovation business with scenarios and two months of actuals)? This changes the plan for everyone.',
   'settings.deleteAllTextServer':
     'Delete all planned and actual payments, scenarios and categories of the shared plan, for everyone? Export a backup first if you may need them.',
-  'settings.integrations': 'Other JSP-IT apps',
+  'settings.integrations': 'Other apps',
   'settings.integrationsText':
-    'Import accepted quotations from Quotation Calculator and fixed expenses from Expense Calculator on the Plan page, and export recurring payments for Expense Calculator. The file formats are documented in the project’s docs/integrations.md. On a server of JSP-IT Business Suite, the sent and accepted quotations of Quotation Calculator and the payments of contracts in Contract Reminder can also come straight into the forecast, under “From other apps” on the Plan page.',
+    'Import accepted quotations from Quotation Calculator and fixed expenses from Expense Calculator on the Plan page, and export recurring payments for Expense Calculator. The file formats are documented in the project’s docs/integrations.md. On a server of Business Suite, the sent and accepted quotations of Quotation Calculator and the payments of contracts in Contract Reminder can also come straight into the forecast, under “From other apps” on the Plan page.',
 
   'backup.notJson': 'The file is not a JSON backup.',
   'backup.notBackup': 'The file is not a Cashflow Planner backup.',
@@ -530,7 +529,7 @@ export const en = {
 
   'linked.title': 'From other apps',
   'linked.intro':
-    'Expected payments from the other apps of JSP-IT Business Suite: sent and accepted quotations, and the payments of contracts. They are in the forecast as their own lines and change only in their own app. Leave a record out, or set how likely a sent quotation is to be won: only that share of it is counted.',
+    'Expected payments from the other apps of Business Suite: sent and accepted quotations, and the payments of contracts. They are in the forecast as their own lines and change only in their own app. Leave a record out, or set how likely a sent quotation is to be won: only that share of it is counted.',
   'linked.refresh': 'Refresh',
   'linked.loading': 'Asking the other apps…',
   'linked.range': 'Payments from {from} to {to}.',
@@ -539,8 +538,6 @@ export const en = {
   'linked.failed': 'The payments of the other apps cannot be loaded right now. The plan’s own items are not affected.',
   'linked.failedKept': 'The payments of the other apps cannot be refreshed right now. The forecast uses the ones loaded earlier.',
   'linked.signIn': 'Sign in again to get the latest payments from the other apps.',
-  'linked.app.quotation-calculator': 'Quotation Calculator',
-  'linked.app.contract-reminder': 'Contract Reminder',
   'linked.line': 'From {app}: {title}',
   'linked.share': '{probability} % counted',
   'linked.lastKnownTag': 'last known',

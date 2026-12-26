@@ -1,12 +1,13 @@
 // The suite bar in server mode: the bell next to the link back to the dashboard and the administrators' messages under
 // the header, from this app's own /api/suite-bar. The server is played by a fake fetch.
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { loadSuiteBar, SUITE_BAR_REFRESH_MS, SUITE_BAR_TIMEOUT_MS } from '../src/components/SuiteBar';
 import { baseScenario, defaultCategories, defaultSettings, sharedSettings } from '../src/domain/defaults';
 import { CONFIG_URL } from '../src/session';
+import { PREFS_KEY } from '../src/storage/remote';
 
 const SUITE_URL = 'https://suite.example.test';
 const TODAY = '2026-03-10';
@@ -33,7 +34,7 @@ type Answer = { status?: number; body?: unknown; raw?: string };
 let calls: { method: string; url: string; init: RequestInit | undefined }[] = [];
 
 /** The app's server in server mode with SUITE_URL: `answer` gives the answer of /api/suite-bar. */
-function server(answer: () => Answer, status: Record<string, unknown> = {}) {
+function server(answer: () => Answer, status: Record<string, unknown> = {}, put: Answer = { status: 204 }) {
   calls = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
@@ -45,7 +46,7 @@ function server(answer: () => Answer, status: Record<string, unknown> = {}) {
       a = {
         body: {
           user: { name: 'Anna Editor', email: 'anna@example.com', role: 'editor' },
-          sso: { providerName: 'JSP-IT Business Suite' },
+          sso: { providerName: 'Business Suite' },
           suiteUrl: SUITE_URL,
           suiteBar: true,
           ssoAuto: false,
@@ -56,6 +57,7 @@ function server(answer: () => Answer, status: Record<string, unknown> = {}) {
     else if (method === 'GET' && url === '/api/data') a = { body: plan() };
     else if (url === '/api/suite-bar') a = answer();
     else if (url.startsWith('/api/suite-bar/messages/')) a = { status: 204 };
+    else if (method === 'PUT' && url === '/api/suite-bar/language') a = put;
     a ??= { status: 404, body: { error: 'not_found' } };
     const body = a.status === 204 ? null : (a.raw ?? JSON.stringify(a.body ?? {}));
     return new Response(body, { status: a.status ?? 200, headers: { 'Content-Type': 'application/json' } });
@@ -89,7 +91,7 @@ describe('suite bar', () => {
     expect(within(bell).getByText('3')).toHaveAttribute('aria-hidden', 'true');
     expect(bell.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     // The link back to the dashboard stays.
-    expect(screen.getByRole('link', { name: 'JSP-IT Business Suite' })).toHaveAttribute('href', `${SUITE_URL}/`);
+    expect(screen.getByRole('link', { name: 'Business Suite' })).toHaveAttribute('href', `${SUITE_URL}/`);
     // The severity in words, the text as plain text and "Read more".
     expect(screen.getByText('Warning:')).toBeInTheDocument();
     expect(screen.getByText('Service break on Saturday from 8 to 10.', { exact: false })).toBeInTheDocument();
@@ -135,7 +137,7 @@ describe('suite bar', () => {
       const view = await start();
       await waitFor(() => expect(barCalls()).toHaveLength(1));
       await act(async () => undefined);
-      expect(screen.getByRole('link', { name: 'JSP-IT Business Suite' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Business Suite' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /^Notifications/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
       // The page itself works, and a 401 of the bar does not end the session.
@@ -209,5 +211,100 @@ describe('suite bar', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(signal?.aborted).toBe(true);
     expect(await answer).toBeNull();
+  });
+});
+
+describe('the language of the suite', () => {
+  const puts = () => calls.filter((c) => c.method === 'PUT').map((c) => c.init);
+  const asked = () => barCalls().map((c) => (c.init?.headers as Record<string, string>)['Accept-Language']);
+  const suite = (language?: string) => () => ({ body: { ...bar, language } });
+  const saved = () => (JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as { language?: string }).language;
+
+  it('is taken into use and saved like a choice in the app, and not told back', async () => {
+    server(suite('fi'));
+    await start();
+    expect(await screen.findByRole('navigation', { name: 'Päävalikko' })).toBeInTheDocument();
+    await waitFor(() => expect(saved()).toBe('fi'));
+    // Asked once more, for the bar's texts in the new language.
+    await waitFor(() => expect(asked()).toEqual(['en', 'fi']));
+    // Only this browser: nothing goes to the shared plan.
+    expect(puts()).toEqual([]);
+  });
+
+  it('changes nothing when it is missing or unknown', async () => {
+    for (const language of [undefined, 'sv', 'en']) {
+      server(suite(language));
+      await start();
+      await screen.findByRole('link', { name: 'Notifications, 3 unread' });
+      expect(document.documentElement.lang).toBe('en');
+      expect(saved()).toBeUndefined();
+      expect(barCalls()).toHaveLength(1);
+      cleanup();
+    }
+  });
+
+  it('never goes back and forth', async () => {
+    let n = 0;
+    server(() => ({ body: { ...bar, language: n++ % 2 ? 'en' : 'fi' } }));
+    await start();
+    await waitFor(() => expect(barCalls()).toHaveLength(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(barCalls()).toHaveLength(2);
+    expect(document.documentElement.lang).toBe('fi');
+  });
+
+  it('is told to the suite when the person changes it, also when the suite does not answer', async () => {
+    for (const put of [{ status: 204 }, { status: 502, body: {} }]) {
+      localStorage.clear();
+      // The suite's old answer does not turn the choice back.
+      server(suite('en'), {}, put);
+      await start();
+      const u = userEvent.setup();
+      await screen.findByRole('link', { name: 'Notifications, 3 unread' });
+      await u.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'fi');
+      expect(document.documentElement.lang).toBe('fi');
+      await waitFor(() => expect(barCalls()).toHaveLength(2));
+      expect(calls.slice(-2).map((c) => `${c.method} ${c.url}`)).toEqual(['PUT /api/suite-bar/language', 'GET /api/suite-bar']);
+      expect(puts()).toMatchObject([{ body: '{"language":"fi"}', headers: { 'X-Requested-With': 'cashflow-planner' } }]);
+      await waitFor(() => expect(saved()).toBe('fi'));
+      expect(document.documentElement.lang).toBe('fi');
+      cleanup();
+    }
+  });
+
+  it('is the app’s own without the suite', async () => {
+    server(suite('en'), { suiteBar: false });
+    await start();
+    const u = userEvent.setup();
+    await u.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'fi');
+    await waitFor(() => expect(saved()).toBe('fi'));
+    expect(barCalls()).toEqual([]);
+  });
+
+  it('of the sign-in is used from the first page on, whatever this browser had saved', async () => {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ language: 'en', granularity: 'week' }));
+    server(suite('fi'), { language: 'fi' });
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB']);
+    render(<App today={TODAY} />);
+    await screen.findByRole('navigation', { name: 'Päävalikko' });
+    // The other personal settings stay.
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toMatchObject({ language: 'fi', granularity: 'week' });
+    await waitFor(() => expect(asked()).toEqual(['fi']));
+  });
+
+  it('does not clear what the person has typed in the settings', async () => {
+    window.location.hash = '#/settings';
+    let language = 'en';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server(() => ({ body: { ...bar, language } }));
+    await start();
+    const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync });
+    const name = await screen.findByLabelText('Company name');
+    await u.clear(name);
+    await u.type(name, 'Half-written');
+    language = 'fi';
+    await act(() => vi.advanceTimersByTimeAsync(SUITE_BAR_REFRESH_MS));
+    await screen.findByRole('navigation', { name: 'Päävalikko' });
+    expect(screen.getByDisplayValue('Half-written')).toBe(name);
   });
 });

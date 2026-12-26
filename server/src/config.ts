@@ -56,7 +56,6 @@ export interface OidcConfig {
 
 /** The app's id: its repository name. The client id at the provider when OIDC_CLIENT_ID is not set. */
 export const APP_ID = 'cashflow-planner';
-export const APP_NAME = 'Cashflow Planner';
 
 /**
  * The app's version, from the server's package.json: the nearest one above this module, both when it runs from the

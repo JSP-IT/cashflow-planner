@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The app follows the language chosen in JSP-IT Business Suite: it opens in that language and stays in it. Changing the
+  language in the app changes it in the whole suite, and restoring a backup in server mode no longer changes it.
+- Changing the language no longer clears what you have typed in the plan's settings but not saved.
 - The header fits at every width. In server mode the menu went under the link to the suite and the sign-out button on
   laptops, and scrolled sideways on phones. The menu is now on a row of its own when there is no room beside it, and
   behind a menu button on small screens.
@@ -27,8 +30,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and has
-  a shorter text on narrow screens.
+- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and
+  always says **Business Suite**. On narrow screens it is on a thin row of its own above the app's name. The app's
+  other texts call the suite Business Suite too, in both languages.
+- In Finnish, the app and the other apps of JSP-IT Business Suite are called by their Finnish names everywhere, as here
+  *Kassavirtasuunnittelu*, also in the forecast's lines from other apps and when the app is installed. Earlier the
+  names were partly in English.
+- JSP-StaffManager is now called Staff Manager and JSP-Timesheet is called Timesheet.
 - The dashboard's Today can show only your own changes of the plan (**Only my tasks**). Payments and balances belong to the
   shared plan, so they are not in that choice.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The

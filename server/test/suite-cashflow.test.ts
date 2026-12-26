@@ -270,8 +270,8 @@ describe('asking the apps', () => {
       expect(r.headers.cookie).toBeUndefined();
     }
     expect(answer.sources.map((s) => [s.app, s.name, s.state, s.currency, s.stale])).toEqual([
-      ['quotation-calculator', 'Quotation Calculator', 'ok', 'EUR', false],
-      ['contract-reminder', 'Contract Reminder', 'ok', 'EUR', false],
+      ['quotation-calculator', 'Tarjouslaskuri', 'ok', 'EUR', false],
+      ['contract-reminder', 'Sopimusmuistuttaja', 'ok', 'EUR', false],
     ]);
     const q = sourceOf(answer, 'quotation-calculator');
     expect(q.fetchedAt).toBe(NOW.toISOString());
@@ -517,9 +517,10 @@ describe('checking an app’s answer', () => {
     expect(parsed.items.every((i) => i.date === '2027-01-01')).toBe(true);
   });
 
-  it('uses the name an app gives, else the JSP-IT name', () => {
-    expect(read([], { name: 'Tarjouslaskuri' })!.name).toBe('Tarjouslaskuri');
-    expect(read([], { name: 'x'.repeat(81) })!.name).toBe('Quotation Calculator');
+  it('uses the JSP-IT name for a known app, else the name the app gives or its id', () => {
+    expect(read([], { name: 'Something else' })!.name).toBe('Quotation Calculator');
+    expect(read([], { app: 'my-own-app', name: 'My own app' })!.name).toBe('My own app');
+    expect(read([], { app: 'my-own-app', name: 'x'.repeat(81) })!.name).toBe('my-own-app');
     expect(read([], { app: 'my-own-app' })!.name).toBe('my-own-app');
   });
 

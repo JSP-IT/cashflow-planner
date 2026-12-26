@@ -1,6 +1,7 @@
 // The suite bar of JSP-IT Business Suite: the person's number of unread notifications and the administrators' messages,
 // from the dashboard's GET /api/suite-bar, asked by this server with the person's own access token (integration
 // contract version 1, "Suite bar"). The web client asks this app's own routes; the token never reaches the browser.
+import { readLang } from '../auth/messages.ts';
 import type { Language } from '../shared.ts';
 import { isHttpUrl, type Logger, type SuiteCalls } from './suite-calls.ts';
 
@@ -27,6 +28,8 @@ export interface Bar {
   complete: boolean;
   panelUrl: string;
   messages: BarMessage[];
+  /** The language the person has chosen in the suite; missing when they have not, or the dashboard is older. */
+  language?: Language;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -69,12 +72,14 @@ export function parseBar(body: unknown, suiteUrl: string, lang: Language): Bar |
     seen.add(id);
     messages.push({ id, severity: m.severity === 'warning' ? 'warning' : 'info', text, link: isHttpUrl(m.link) ? m.link : null });
   }
+  const language = readLang(body.language);
   return {
     unread,
     unreadText: plainText(body.unreadText, 40) || unreadWords(unread, lang),
     complete: body.complete !== false,
     panelUrl,
     messages,
+    ...(language ? { language } : {}),
   };
 }
 
@@ -109,12 +114,16 @@ export class SuiteBar {
     if (kept && at - kept.at >= 0 && at - kept.at < BAR_CACHE_MS) return Promise.resolve(kept.bar);
     const running = this.pending.get(key);
     if (running) return running;
-    const call = this.fetchBar(sessionToken, lang, log)
+    const call: Promise<Bar | null> = this.fetchBar(sessionToken, lang, log)
       .then((bar) => {
-        if (bar !== undefined) this.remember(key, bar);
+        // Not kept when the session's answers were forgotten meanwhile (a dismissal, a new language or sign-out), nor
+        // when it tells the page to change to the other language: a kept one could later turn a newer choice back.
+        if (bar !== undefined && (bar?.language ?? lang) === lang && this.pending.get(key) === call) this.remember(key, bar);
         return bar ?? null;
       })
-      .finally(() => this.pending.delete(key));
+      .finally(() => {
+        if (this.pending.get(key) === call) this.pending.delete(key);
+      });
     this.pending.set(key, call);
     return call;
   }
@@ -141,7 +150,10 @@ export class SuiteBar {
 
   /** Forgets the kept answers of the session (after a dismissal, and at sign-out). */
   forget(sessionToken: string): void {
-    for (const lang of ['en', 'fi'] as const) this.cache.delete(`${lang}:${sessionToken}`);
+    for (const lang of ['en', 'fi'] as const) {
+      this.cache.delete(`${lang}:${sessionToken}`);
+      this.pending.delete(`${lang}:${sessionToken}`);
+    }
   }
 
   /**
@@ -154,6 +166,19 @@ export class SuiteBar {
     if (!accessToken) return;
     await this.calls.call(`${this.url}/api/suite-bar/messages/${id}/dismiss`, { method: 'POST', accessToken, lang, timeoutMs: BAR_TIMEOUT_MS }, log);
     // The answer of a call that was under way before the dismissal must not bring the message back.
+    this.forget(sessionToken);
+  }
+
+  /**
+   * Tells the dashboard that the person chose `language` in this app, so that the whole suite follows. Never fails:
+   * the app has changed its language already.
+   */
+  async chooseLanguage(sessionToken: string, language: Language, log?: Logger): Promise<void> {
+    this.forget(sessionToken);
+    const accessToken = await this.calls.accessToken(sessionToken, log);
+    if (!accessToken) return;
+    await this.calls.call(`${this.url}/api/suite-bar/language`, { method: 'PUT', body: { language }, accessToken, lang: language, timeoutMs: BAR_TIMEOUT_MS }, log);
+    // An answer from before the choice must not turn the language back.
     this.forget(sessionToken);
   }
 }

@@ -32,8 +32,7 @@ export const fi: Record<MessageKey, string> = {
   'startup.serverFailedText': 'Suunnitelma on organisaatiosi palvelimella, joka ei juuri nyt vastaa. Tarkista verkkoyhteys ja yritä uudelleen.',
   'startup.retry': 'Yritä uudelleen',
 
-  'nav.suite': 'JSP-IT Business Suite',
-  'nav.suiteShort': 'Suite',
+  'nav.suite': 'Business Suite',
   'suiteBar.notifications': 'Ilmoitukset',
   'suiteBar.info': 'Tiedote',
   'suiteBar.warning': 'Varoitus',
@@ -409,9 +408,9 @@ export const fi: Record<MessageKey, string> = {
     'Korvataanko koko yhteinen suunnitelma esimerkkiyrityksellä (remonttiyritys, jolla on skenaarioita ja kahden kuukauden toteuma)? Muutos koskee kaikkia.',
   'settings.deleteAllTextServer':
     'Poistetaanko yhteisestä suunnitelmasta kaikki suunnitellut ja toteutuneet maksut, skenaariot ja kategoriat kaikilta? Vie ensin varmuuskopio, jos saatat tarvita niitä.',
-  'settings.integrations': 'Muut JSP-IT-sovellukset',
+  'settings.integrations': 'Muut sovellukset',
   'settings.integrationsText':
-    'Suunnitelma-sivulla voit tuoda hyväksytyt tarjoukset Tarjouslaskurista ja kiinteät kulut Kululaskurista sekä viedä toistuvat menot Kululaskuriin. Tiedostomuodot on kuvattu projektin tiedostossa docs/integrations.md. JSP-IT Business Suiten palvelimella Tarjouslaskurin lähetetyt ja hyväksytyt tarjoukset sekä Sopimusmuistuttajan sopimusten maksut voivat tulla myös suoraan ennusteeseen, Suunnitelma-sivun kohtaan ”Muista sovelluksista”.',
+    'Suunnitelma-sivulla voit tuoda hyväksytyt tarjoukset Tarjouslaskurista ja kiinteät kulut Kululaskurista sekä viedä toistuvat menot Kululaskuriin. Tiedostomuodot on kuvattu projektin tiedostossa docs/integrations.md. Business Suiten palvelimella Tarjouslaskurin lähetetyt ja hyväksytyt tarjoukset sekä Sopimusmuistuttajan sopimusten maksut voivat tulla myös suoraan ennusteeseen, Suunnitelma-sivun kohtaan ”Muista sovelluksista”.',
 
   'backup.notJson': 'Tiedosto ei ole JSON-varmuuskopio.',
   'backup.notBackup': 'Tiedosto ei ole Kassavirtasuunnittelun varmuuskopio.',
@@ -534,7 +533,7 @@ export const fi: Record<MessageKey, string> = {
 
   'linked.title': 'Muista sovelluksista',
   'linked.intro':
-    'JSP-IT Business Suiten muiden sovellusten odotetut maksut: lähetetyt ja hyväksytyt tarjoukset sekä sopimusten maksut. Ne ovat ennusteessa omina riveinään ja muuttuvat vain omassa sovelluksessaan. Voit jättää tietueen pois tai asettaa, kuinka todennäköisesti lähetetty tarjous voitetaan: ennusteeseen lasketaan vain se osuus.',
+    'Business Suiten muiden sovellusten odotetut maksut: lähetetyt ja hyväksytyt tarjoukset sekä sopimusten maksut. Ne ovat ennusteessa omina riveinään ja muuttuvat vain omassa sovelluksessaan. Voit jättää tietueen pois tai asettaa, kuinka todennäköisesti lähetetty tarjous voitetaan: ennusteeseen lasketaan vain se osuus.',
   'linked.refresh': 'Päivitä',
   'linked.loading': 'Kysytään muilta sovelluksilta…',
   'linked.range': 'Maksut {from}–{to}.',
@@ -543,8 +542,6 @@ export const fi: Record<MessageKey, string> = {
   'linked.failed': 'Muiden sovellusten maksuja ei saada juuri nyt. Suunnitelman omat rivit eivät muutu.',
   'linked.failedKept': 'Muiden sovellusten maksuja ei saada päivitettyä juuri nyt. Ennuste käyttää aiemmin haettuja.',
   'linked.signIn': 'Kirjaudu uudelleen, niin saat muiden sovellusten uusimmat maksut.',
-  'linked.app.quotation-calculator': 'Tarjouslaskuri',
-  'linked.app.contract-reminder': 'Sopimusmuistuttaja',
   'linked.line': '{app}: {title}',
   'linked.share': '{probability} % laskettu',
   'linked.lastKnownTag': 'viimeksi tiedetty',

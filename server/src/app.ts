@@ -170,7 +170,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         // File names under assets/ contain a content hash, so they can be cached for a long time. The page, the
         // service worker and the manifest are checked for a new version on every visit.
         if (/[\\/]assets[\\/]/.test(path)) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
-        else if (/(index\.html|sw\.js|manifest\.webmanifest)$/.test(path)) reply.header('Cache-Control', 'no-cache');
+        else if (/(index\.html|sw\.js|manifest(\.fi)?\.webmanifest)$/.test(path)) reply.header('Cache-Control', 'no-cache');
       },
     });
     app.get('/', (_req, reply) => reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').sendFile('index.html'));

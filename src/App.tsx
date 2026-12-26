@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -48,7 +48,7 @@ import {
   type ServerConfig,
 } from './session';
 import { StoreProvider, useStore, useStoreState } from './storage/context';
-import { RemoteDatabase, RemoteError } from './storage/remote';
+import { RemoteDatabase, RemoteError, saveLanguage, savedLanguage } from './storage/remote';
 import { AppStore } from './storage/store';
 
 function SaveStatus() {
@@ -72,21 +72,20 @@ function SaveStatus() {
   );
 }
 
-/** Server mode: the signed-in person, a link back to the suite (with the suite's bell) and signing out. */
-/** The way back to the suite: first in the header at every width, with a shorter text where there is little room. */
+/** The way back to the suite: first in the header at every width, always with the same text; on a row of its own where there is little room. */
 function SuiteLink() {
   const { t } = useI18n();
   const { suiteUrl } = useAccess();
   if (!suiteUrl) return null;
   return (
-    <a className="suite-link" href={suiteUrl.endsWith('/') ? suiteUrl : `${suiteUrl}/`} aria-label={t('nav.suite')}>
+    <a className="suite-link" href={suiteUrl.endsWith('/') ? suiteUrl : `${suiteUrl}/`}>
       <ArrowLeft size={16} aria-hidden />
-      <span className="suite-long">{t('nav.suite')}</span>
-      <span className="suite-short">{t('nav.suiteShort')}</span>
+      <span>{t('nav.suite')}</span>
     </a>
   );
 }
 
+/** Server mode: the suite's bell, the signed-in person and signing out. */
 function UserTools({ bar }: { bar: SuiteBarState | null }) {
   const { t } = useI18n();
   const { user, suiteUrl } = useAccess();
@@ -160,10 +159,10 @@ function Header({ page, bar }: { page: Page; bar: SuiteBarState | null }) {
   };
   return (
     <header className={mode === 'server' ? 'app-header app-header-server' : 'app-header'} onKeyDown={onKeyDown}>
+      <SuiteLink />
       <button ref={menuButton} type="button" className="icon-button menu-button" aria-expanded={menuOpen} aria-controls="main-nav" aria-label={t('nav.menu')} title={t('nav.menu')} onClick={() => setMenuOpen(!menuOpen)}>
         <Menu size={20} aria-hidden />
       </button>
-      <SuiteLink />
       <a className="brand" href={href('overview')}>
         <span className="brand-mark" aria-hidden>
           <ArrowLeftRight size={18} />
@@ -207,7 +206,9 @@ function Shell() {
   const { openingDate, horizonMonths, actualsThrough } = data.settings;
   const rangeKey = `${openingDate}|${horizonMonths}|${actualsThrough}`;
   // The suite bar only in server mode with SUITE_URL; the bell and banners appear only after a usable answer.
-  const suite = useSuiteBar(access.suiteBar, language);
+  // The language chosen in the suite is taken into use like with the app's own switch.
+  const followLanguage = useCallback((chosen: Language) => store.updateSettings((s) => ({ ...s, language: chosen })), [store]);
+  const suite = useSuiteBar(access.suiteBar, language, followLanguage);
 
   // Server mode: a change made on an older plan was dropped and the plan loaded again.
   useEffect(() => {
@@ -226,6 +227,8 @@ function Shell() {
   useEffect(() => {
     document.documentElement.lang = language;
     document.title = t('app.name');
+    // The app is installed with its name in the page's language.
+    document.querySelector('link[rel=manifest]')?.setAttribute('href', language === 'fi' ? './manifest.fi.webmanifest' : './manifest.webmanifest');
   }, [language, t]);
 
   // Pending changes are written when the tab is hidden or closed.
@@ -312,6 +315,8 @@ export function App({ open = openDefault, connect = connectDefault, detect = det
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [language] = useState(browserLanguage);
+  /** The language of the screens before the app itself. */
+  const [startLanguage, setStartLanguage] = useState(language);
   const [date, setDate] = useState(() => today ?? localIsoDate());
 
   useEffect(() => {
@@ -334,8 +339,14 @@ export function App({ open = openDefault, connect = connectDefault, detect = det
       }
       try {
         const status = await authStatus();
+        // A person who comes from the suite brings its language: saved like a choice with the app's own switch, before
+        // the first page.
+        const chosen = LANGUAGES.find((l) => l === status.language);
+        if (chosen) saveLanguage(chosen);
+        const first = chosen ?? savedLanguage() ?? language;
+        if (!cancelled) setStartLanguage(first);
         if (!status.user) return show({ kind: 'signIn', status });
-        show({ kind: 'ready', store: await connect(language), access: serverAccess(status) });
+        show({ kind: 'ready', store: await connect(first), access: serverAccess(status) });
       } catch (e) {
         // The session may have ended between the two requests.
         if (e instanceof RemoteError && e.status === 401) {
@@ -357,7 +368,7 @@ export function App({ open = openDefault, connect = connectDefault, detect = det
     return () => window.clearInterval(timer);
   }, [today]);
 
-  const t = translator(language);
+  const t = translator(startLanguage);
   if (phase.kind === 'failed')
     return (
       <div className="startup">
@@ -380,7 +391,7 @@ export function App({ open = openDefault, connect = connectDefault, detect = det
     );
   if (phase.kind === 'signIn')
     return (
-      <I18nProvider language={language}>
+      <I18nProvider language={startLanguage}>
         <SignInPage status={phase.status} />
       </I18nProvider>
     );
