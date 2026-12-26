@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
- * The Content-Security-Policy of the application, also in nginx.conf and server/src/app.ts. The preview server sends
+ * The Content-Security-Policy of the application, also in nginx.conf, server/src/app.ts and index.html. The preview server sends
  * it too, so the browser tests run under the same policy as the Docker image.
  */
 export const CONTENT_SECURITY_POLICY =
@@ -61,10 +61,22 @@ self.addEventListener('fetch', (event) => {
   };
 }
 
+/**
+ * Leaves the Content-Security-Policy of index.html out while developing: Vite's development server adds inline scripts
+ * and styles that the policy refuses. The build keeps it.
+ */
+function noPolicyInDevelopment(): Plugin {
+  return {
+    name: 'no-policy-in-development',
+    apply: 'serve',
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, '') },
+  };
+}
+
 export default defineConfig({
   // Relative asset paths, so the built site works from any folder or subpath of a static web server.
   base: './',
-  plugins: [react(), offlineServiceWorker()],
+  plugins: [react(), offlineServiceWorker(), noPolicyInDevelopment()],
   build: {
     outDir: 'dist',
     sourcemap: false,
