@@ -26,7 +26,7 @@ export class LogoutTokenError extends Error {}
 const LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 
 /**
- * The person's own tokens from the provider, kept with their session (encrypted) for the server's calls to the 
+ * The person's own tokens from the provider, kept with their session (encrypted) for the server's calls to the
  * Business Suite dashboard. Never sent to the browser and never logged.
  */
 export interface ProviderTokens {
