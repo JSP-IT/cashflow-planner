@@ -27,7 +27,7 @@ const plan = () => ({
 const person = (role: Role) => ({ name: `Anna ${role}`, email: 'anna@example.com', role });
 const status = (role: Role | null, extra: Record<string, unknown> = {}) => ({
   user: role ? person(role) : null,
-  sso: { providerName: 'JSP-IT Business Suite' },
+  sso: { providerName: 'Business Suite' },
   suiteUrl: 'https://suite.example.test',
   ssoAuto: false,
   signedOut: false,
@@ -44,7 +44,7 @@ function server(answer: (method: string, url: string, body: unknown) => Answer |
     const method = init?.method ?? 'GET';
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url, body });
-    const a = (url === CONFIG_URL ? { body: { mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test' } } : answer(method, url, body)) ?? {
+    const a = (url === CONFIG_URL ? { body: { mode: 'server', providerName: 'Business Suite', suiteUrl: 'https://suite.example.test' } } : answer(method, url, body)) ?? {
       status: 404,
       body: { error: 'not_found' },
     };
@@ -90,11 +90,11 @@ describe('server mode', () => {
     server((_m, url) => (url === '/api/auth/status' ? { body: status(null, { signedOut: true }) } : undefined));
     const { unmount } = render(<App today={TODAY} />);
     expect(await screen.findByText('You have signed out.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).toHaveAttribute('href', '/auth/oidc/login?next=%2F');
+    expect(screen.getByRole('link', { name: 'Sign in with Business Suite' })).toHaveAttribute('href', '/auth/oidc/login?next=%2F');
     unmount();
     server((_m, url) => (url === '/api/auth/status' ? { body: status(null) } : undefined));
     render(<App today={TODAY} />);
-    expect(await screen.findByRole('link', { name: 'Sign in with JSP-IT Business Suite' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sign in with Business Suite' })).toBeInTheDocument();
     expect(screen.queryByText('You have signed out.')).not.toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
@@ -124,11 +124,11 @@ describe('server mode', () => {
     const u = await start();
     expect(screen.getByText(/You can view the plan but not change it/)).toBeInTheDocument();
     expect(screen.getByText('Anna viewer (viewer)')).toBeInTheDocument();
-    // The link back to the suite is right after the menu button and before the app's name, and only there.
-    const suiteLink = screen.getByRole('link', { name: 'JSP-IT Business Suite' });
+    // The link back to the suite is the first thing of the header, before the menu button and the app's name, and only there.
+    const suiteLink = screen.getByRole('link', { name: 'Business Suite' });
     expect(suiteLink).toHaveAttribute('href', 'https://suite.example.test/');
-    expect(suiteLink.previousElementSibling).toBe(screen.getByRole('button', { name: 'Menu' }));
-    expect(suiteLink.nextElementSibling).toHaveClass('brand');
+    expect(suiteLink.parentElement!.firstElementChild).toBe(suiteLink);
+    expect(suiteLink.nextElementSibling).toBe(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByText('Saved on the server')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Shared Company Ltd' })).toBeInTheDocument();
 

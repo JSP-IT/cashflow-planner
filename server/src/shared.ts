@@ -1,6 +1,7 @@
 // The data model, the forecast and the backup validation, shared with the web client: the server checks every change
 // exactly as the client's backup restore checks a backup file, and the suite endpoints use the client's forecast. The
 // demo data is the client's example company.
+export { APP_NAMES, appName, isKnownApp } from '../../src/domain/app-names.ts';
 export { addDays, isIsoDate, isPlanDate } from '../../src/domain/dates.ts';
 export { baseScenario, defaultCategories, defaultSettings, personalSettings, sharedSettings } from '../../src/domain/defaults.ts';
 export { APP_ID_PATTERN, ID_PATTERN, SUITE_ID_PATTERN } from '../../src/domain/ids.ts';

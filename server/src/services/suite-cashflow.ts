@@ -1,4 +1,4 @@
-// Expected payments from the other JSP-IT Business Suite apps for the forecast (SUITE_CASHFLOW_URLS): this server asks
+// Expected payments from the other Business Suite apps for the forecast (SUITE_CASHFLOW_URLS): this server asks
 // their cashflow endpoints (GET /api/suite/cashflow, integration contract version 1) with the signed-in person's own
 // access token, so each app gives only what the person may see there: sent and accepted quotations of Quotation
 // Calculator (suite issue #36), the recurring payments of contracts in Contract Reminder (#37), and the like.
@@ -15,6 +15,7 @@ import { APP_ID } from '../config.ts';
 import {
   addDays,
   APP_ID_PATTERN,
+  appName,
   horizonOf,
   isIsoDate,
   LIMITS,
@@ -26,7 +27,7 @@ import {
   type LinkedState,
   type SharedSettings,
 } from '../shared.ts';
-import { appName, appOrigins, itemLink, nameForUrl, type Logger, type SuiteCalls } from './suite-calls.ts';
+import { appOrigins, itemLink, nameForUrl, type Logger, type SuiteCalls } from './suite-calls.ts';
 
 /** Time limit of one call to an app. */
 export const CASHFLOW_TIMEOUT_MS = 5_000;
@@ -127,8 +128,9 @@ export function readCashflow(body: unknown, range: { from: string; to: string },
   }
   // The nearest ones, in date order.
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.title.localeCompare(b.title) || a.id.localeCompare(b.id)));
-  // An app may add its name (as the directory and task endpoints do); the JSP-IT name otherwise.
-  const name = cleanText(body.name, 80) || appName(app);
+  // A JSP-IT app is kept with its English name (people are shown the name in their own language), another app with the
+  // name it gives (as the directory and task endpoints do) or its id.
+  const name = appName(app, 'en', cleanText(body.name, 80) || app);
   return { app, name, currency: body.currency, items: items.slice(0, MAX_CASHFLOW_ITEMS) };
 }
 
@@ -253,7 +255,7 @@ export class SuiteCashflow {
       // This app's own answer, or a second address of an app already listed, is not listed.
       if (app === APP_ID || (app !== null && seen.has(app))) continue;
       if (app !== null) seen.add(app);
-      const name = kept?.name ?? (app ? appName(app) : nameForUrl(base));
+      const name = app ? appName(app, lang, kept?.name ?? app) : nameForUrl(base, lang);
       const items = kept ? kept.items.filter((i) => i.date >= range.from && i.date <= range.to) : [];
       const stale = state !== 'ok' && kept !== null;
       if (kept && kept.currency !== settings.currency) {
@@ -279,7 +281,7 @@ export class SuiteCashflow {
     if (res.state === 'ok') {
       const parsed = readCashflow(res.body, range, (app, url) => itemLink(url, appOrigins(base, app, this.publicUrl)));
       if (!parsed) {
-        log?.warn({ url: base }, 'JSP-IT Business Suite app sent a cashflow answer of the wrong shape');
+        log?.warn({ url: base }, 'Business Suite app sent a cashflow answer of the wrong shape');
         this.remember(id, { at: at.getTime(), state: 'unavailable', app: before, key });
         return;
       }

@@ -1,13 +1,14 @@
-// Expected payments from other JSP-IT Business Suite apps in the forecast (server mode with SUITE_CASHFLOW_URLS). The
+// Expected payments from other Business Suite apps in the forecast (server mode with SUITE_CASHFLOW_URLS). The
 // page asks this app's own server (/api/linked-payments), which asks the other apps with the person's own access
 // token; the token never reaches the browser. The server keeps the answers for five minutes per person, so the page
 // asks whenever the plan is opened or shown again, and the person can refresh on demand.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { appName } from './domain/app-names';
 import { APP_ID_PATTERN, SUITE_ID_PATTERN } from './domain/ids';
 import { isIsoDate } from './domain/dates';
 import type { Language, PlannedItem } from './domain/types';
 import { linkedLines, type LinkedAnswer, type LinkedItem, type LinkedLine, type LinkedSource, type LinkedState } from './forecast/linked';
-import { useI18n, type Translate } from './i18n';
+import { useI18n } from './i18n';
 import { useStore, useStoreState } from './storage/context';
 
 /** The page waits at most this long for the answer (each app has 5 seconds, asked in parallel). */
@@ -153,22 +154,18 @@ export function useLinked(): LinkedPayments {
   return useContext(LinkedContext);
 }
 
-/** The apps this app knows by name, as the message keys of their names. */
-const KNOWN_APPS = ['quotation-calculator', 'contract-reminder'] as const;
-
 /** The name of an app in the interface language: a JSP-IT app's own name, else the name its answer gave. */
-export function appLabel(source: Pick<LinkedSource, 'app' | 'name'>, t: Translate): string {
-  const known = KNOWN_APPS.find((k) => k === source.app);
-  return known ? t(`linked.app.${known}`) : source.name;
+export function appLabel(source: Pick<LinkedSource, 'app' | 'name'>, language: Language): string {
+  return source.app === null ? source.name : appName(source.app, language, source.name);
 }
 
 /** The forecast lines of the other apps with the plan's choices, and the planned payments they add to the forecast. */
 export function useLinkedLines(): { lines: LinkedLine[]; planned: PlannedItem[] } {
   const { answer } = useLinked();
   const { data } = useStoreState();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return useMemo(() => {
-    const lines = linkedLines(answer, data.links, (source, item) => t('linked.line', { app: appLabel(source, t), title: item.title }));
+    const lines = linkedLines(answer, data.links, (source, item) => t('linked.line', { app: appLabel(source, language), title: item.title }));
     return { lines, planned: lines.flatMap((l) => (l.planned ? [l.planned] : [])) };
-  }, [answer, data.links, t]);
+  }, [answer, data.links, t, language]);
 }

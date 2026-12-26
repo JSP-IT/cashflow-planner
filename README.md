@@ -7,7 +7,7 @@
 ![React 19](https://img.shields.io/badge/React-19-149eca)
 ![Vite](https://img.shields.io/badge/Vite-8-646cff)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Cashflow Planner also works on its own, as described below.
+> **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)**: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Cashflow Planner also works on its own, as described below.
 
 Plan the **cash flow of a small business** in the browser. Start from the money in the bank, add the **income you
 expect** and the **payments you must make**, once or **repeating** weekly, monthly, quarterly or yearly, and see the
@@ -16,7 +16,7 @@ negative** or falls below the buffer you want to keep. Try **scenarios** (custom
 investment) side by side, record **actual payments** or import a bank statement and compare them with the plan, and
 print a **report** or save it as PDF. Plans move in and out as **CSV** and **JSON backups**, and accepted quotations
 from **Quotation Calculator** and fixed expenses from **Expense Calculator** can be imported. The interface is in
-**Finnish and English**, in light and dark.
+**Finnish and English**, in light and dark. In Finnish the app is called *Kassavirtasuunnittelu*.
 
 It works on its own, without a server, an account or any other application: the plan stays in your own browser, and
 after the first visit the page works **offline** too. An organisation can also share one plan on its own server with
@@ -80,7 +80,7 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 - **Finnish and English**, **light and dark** following the device setting, desktop and mobile layouts, keyboard
   operable and labelled for screen readers; works **offline** after the first visit.
 - **Optional server mode:** single sign-on, one plan shared by the organisation, roles, conflict detection when two
-  people change the plan at the same time, cash figures, payments due and balance warnings for the JSP-IT Business
+  people change the plan at the same time, cash figures, payments due and balance warnings for the Business
   Suite dashboard, Today feed and calendars, a notification to editors and administrators when the forecast cash runs
   short, the suite's bell and administrators' messages in the header, removable example data for trying the suite, and
   the suite's export and import for moving the plan to another installation.
@@ -138,7 +138,7 @@ docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-plan
 Without any settings the container runs in local mode; for a shared plan with single sign-on see
 [Server mode](#server-mode).
 
-**From a release:** download `cashflow-planner-v0.5.4.zip` from the
+**From a release:** download `cashflow-planner-v0.6.0.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -185,7 +185,7 @@ where the plan stays in your own browser; the server that serves the page only g
 | Offline | Supported | In local mode after the first visit: the browser keeps a copy of the app, so it also opens without a network. Needs HTTPS or `localhost`. Server mode does not work offline. |
 | Isolated | Partially supported **from version 0.6.0** | Local mode makes no outbound connections, and `ISOLATED_MODE=true` makes sure that a container stays that way. The shared server mode needs single sign-on, so it cannot be isolated. |
 | Headless | Not supported | The plan is made on the screen, and the results already come out as CSV, JSON and a printed report, so a command-line tool would save no step. |
-| Suite-integrated | Supported | Optional, in server mode as a part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
+| Suite-integrated | Supported | Optional, in server mode as a part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
 
 | | Local mode | Server mode |
 |---|---|---|
@@ -245,9 +245,9 @@ Every integration is optional. Files work in both modes; the direct connections 
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Recurring payments in the forecast](#expected-payments-from-other-apps) | **In:** the payments of contracts, as income or costs, with a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Contract Reminder |
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | [CSV file](#importing-from-expense-calculator) | **In:** fixed expenses as recurring payments. **Out:** recurring payments as fixed expenses | None; works also in local mode |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Payments and balance warnings by day | **Out:** payments due, expected income and warnings | Server mode; `SUITE_AGENDA_URLS` in those apps, nothing here |
-| [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#jsp-it-business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
-| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications and the messages. **Out:** that a message was dismissed | `SUITE_URL` |
-| JSP-IT Business Suite dashboard | [Example data](#example-data), and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
+| [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
+| Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications, the messages and the person's language. **Out:** that a message was dismissed, and the language the person chose here | `SUITE_URL` |
+| Business Suite dashboard | [Example data](#example-data), and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
 
 - **Quotation Calculator:** a renovation company has sent a quotation of €18,000. It appears in the forecast; when the
   owner gives it a win probability of 60 %, the forecast counts €10,800. When the customer accepts, the whole sum is
@@ -324,7 +324,7 @@ Cashflow Planner reads and writes the files of two other JSP-IT applications; th
   Importing a newer file updates them; see [Importing from Expense Calculator](#importing-from-expense-calculator).
 - **To Expense Calculator:** the recurring payments as the same CSV, as fixed expenses.
 
-There is no network connection between the applications: you move the files. In server mode within JSP-IT Business
+There is no network connection between the applications: you move the files. In server mode within Business
 Suite, the forecast can instead show the quotations of Quotation Calculator and the contracts of Contract Reminder
 directly, kept up to date by the apps themselves; see
 [Expected payments from other apps](#expected-payments-from-other-apps). Use one way or the other for the same
@@ -404,7 +404,7 @@ The company, people, customers and figures are invented.
 ## Server mode
 
 In server mode the application works like the other server apps of
-[JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite): people sign in with the organisation's single
+[Business Suite](https://github.com/JSP-IT/jsp-business-suite): people sign in with the organisation's single
 sign-on, and the plan (the plan settings, categories, scenarios, planned and actual payments) is stored on the server
 in SQLite and shared by everyone who may use the app. There is one plan per installation; scenarios are the way to
 keep alternatives side by side. The container image does both: without `OIDC_ISSUER` it runs in local mode,
@@ -420,7 +420,7 @@ falling back to an empty local plan.
 
 ### Running it
 
-In JSP-IT Business Suite this is set up for you: the suite registers the app at its Keycloak and passes the settings.
+In Business Suite this is set up for you: the suite registers the app at its Keycloak and passes the settings.
 To run it yourself, register the app at your OpenID Connect provider (Keycloak, Microsoft Entra ID or any standard
 provider) as a confidential client with:
 
@@ -486,8 +486,8 @@ All settings are environment variables. None is needed in local mode.
 | `PUBLIC_URL` | – | The app's public address, for example `https://cashflow.example.com`. Required in server mode: the sign-in redirect addresses and the links of the suite summary, feed and agenda are built from it. |
 | `OIDC_CLIENT_ID` | `cashflow-planner` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret. Required in server mode, or `OIDC_CLIENT_SECRET_FILE`, a file that holds it. |
-| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `JSP-IT Business Suite`. |
-| `SUITE_URL` | – | Address of the JSP-IT Business Suite dashboard, linked from the app's header. In server mode it also turns on the suite's bell and messages in the header (see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite)). |
+| `OIDC_PROVIDER_NAME` | – | Name on the sign-in button, for example `Business Suite`. |
+| `SUITE_URL` | – | Address of the Business Suite dashboard, linked from the app's header. In server mode it also turns on the suite's bell and messages in the header (see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite)). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | Address at which the server itself reaches the dashboard, for example `http://portal:8080` inside the suite's network. `http` or `https`. Used only with `SUITE_URL` in server mode. |
 | `SUITE_CASHFLOW_URLS` | – | Comma-separated base addresses of the other suite apps whose expected payments the forecast shows, as the server reaches them, for example `http://quotes:8080,http://contracts:8080`. `http` or `https`, at most 20. Used only in server mode. See [Expected payments from other apps](#expected-payments-from-other-apps). |
 | `DATABASE_PATH` | `/data/cashflow-planner.db` | The SQLite database, created on first start. Not used in local mode. |
@@ -524,7 +524,8 @@ every sign-in. With several roles the most privileged one counts.
 A person without any of the three roles gets a "no access" page. The server checks the role on every request; the
 web page only hides or disables what the role may not do. **Personal settings stay in each browser:** the interface
 language, the scenario in use on the pages and the weekly or monthly periods of the forecast. Everything else is
-shared.
+shared. With `SUITE_URL`, the language is the one the person has chosen in Business Suite, and choosing another
+in the app changes it in the whole suite.
 
 Every record has a version, and every change sends the versions it was based on. When someone else has changed the
 plan in between (or deleted a category or scenario the change uses), the whole change is refused, and the page loads
@@ -540,13 +541,13 @@ sign in again.
 - **Settings → Restore from backup**, for administrators, validates the file completely and then replaces the
   shared plan in one transaction (`POST /api/backup`). **A backup exported in local mode moves your plan to the
   server this way:** export it in the browser you used, open the app in server mode as an administrator and restore
-  it. The personal settings in the file (language, scenario in use and periods) become that administrator's own.
+  it. The scenario in use and the periods in the file become that administrator's own; the language does not change.
 - The whole state is the SQLite database in the `/data` volume. For a copy of the file while the app runs, use
   SQLite's online backup, for example
   `docker compose exec cashflow-planner node -e "new (require('node:sqlite').DatabaseSync)('/data/cashflow-planner.db').exec(\"VACUUM INTO '/data/backup.db'\")"`.
   To restore, stop the app and replace the database file (remove the `-wal` and `-shm` files next to it).
 
-### JSP-IT Business Suite dashboard
+### Business Suite dashboard
 
 All of these use the **base plan** (the plan without a scenario), in the plan's currency, so they are the same for
 everyone.
@@ -607,6 +608,12 @@ minute per person. "Dismiss" posts `POST /api/suite-bar/messages/<id>/dismiss` (
 which the server forwards to the dashboard, so the message is gone in every app. The page asks again every five
 minutes while it is visible.
 
+The suite has one **language** for a person. The dashboard's links to `/auth/oidc/login` have `lang=fi` or `lang=en` beside
+`next`: the app sends it to the sign-in service as `ui_locales`, and the first page is already in it. The bar's answer
+has the language too, and an open page changes to it in place. When the person changes the language in the app,
+`PUT /api/suite-bar/language` tells it to the dashboard with the person's own token; if that fails, the app still
+changes. The language is only ever saved in the person's own browser, never in the shared plan.
+
 - For this the server keeps the person's access and refresh tokens from the sign-in with their session, encrypted
   with a key derived from the session cookie (which is not stored), never in the browser or the logs, refreshes the
   access token when it expires within 30 seconds (one refresh per session at a time) and deletes them at sign-out.
@@ -621,7 +628,7 @@ minutes while it is visible.
 With `SUITE_CASHFLOW_URLS` in server mode, the forecast also shows the money that other suite apps expect: the sent
 and accepted quotations of Quotation Calculator as income, and the recurring payments of Contract Reminder's
 contracts as income or costs (suite issues #36 and #37). Any app that offers the suite's cashflow endpoint
-(`GET /api/suite/cashflow?from=&to=`) can be listed; there is nothing specific to the two apps. In JSP-IT Business
+(`GET /api/suite/cashflow?from=&to=`) can be listed; there is nothing specific to the two apps. In Business
 Suite's compose file:
 
 ```yaml
@@ -691,7 +698,7 @@ example data.
 
 #### Moving to another suite installation
 
-JSP-IT Business Suite moves all its apps' data from one installation to another with one export and one import, which
+Business Suite moves all its apps' data from one installation to another with one export and one import, which
 the suite's dashboard runs for every app; see the [suite's README](https://github.com/JSP-IT/jsp-business-suite#readme).
 In local mode there is nothing on the server to move: use a backup file instead.
 
@@ -766,13 +773,14 @@ The web page uses a small JSON API; every request needs the session cookie, and 
 | `POST /api/backup` | admin | Replaces the shared plan with a backup |
 | `GET /api/suite-bar` | viewer | The suite bar from the dashboard (`unread`, `unreadText`, `panelUrl`, `messages`), or 204 when there is none |
 | `POST /api/suite-bar/messages/<id>/dismiss` | viewer | Dismisses a suite message at the dashboard; always 204 |
+| `PUT /api/suite-bar/language` with `{language}` | viewer | Tells the suite the language (`fi` or `en`) the person chose in the app |
 | `GET /api/linked-payments` | viewer | The other apps' expected payments for the plan's days (`range`, `signIn`, and per app `app`, `name`, `state`, `currency`, `fetchedAt`, `stale`, `items` in cents); `?refresh=1` asks the apps now. 404 without `SUITE_CASHFLOW_URLS`. |
 | `GET /healthz` | – | Health check |
 
 Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints
 (`/api/suite/...`, see above) are separate: they take the provider's bearer access token instead of the session
 cookie and need no `X-Requested-With` header. They allow 600 requests a minute per client address and endpoint, as
-do the two suite bar routes, `GET /api/linked-payments` 300, and starting single sign-on and its callback 120 each;
+do the suite bar routes, `GET /api/linked-payments` 300, and starting single sign-on and its callback 120 each;
 beyond that the server answers
 429 with `Retry-After`. Behind a
 reverse proxy everyone shares the proxy's address, so these limits are for the whole organisation.
@@ -780,7 +788,7 @@ reverse proxy everyone shares the proxy's address, so these limits are for the w
 ## Deployment
 
 In local mode the application is a static site: `npm run build` (or a release archive) produces `index.html`, an `assets` folder,
-`sw.js`, `manifest.webmanifest` and `favicon.svg`. It uses relative paths and hash-based addresses (`#/forecast`),
+`sw.js`, `manifest.webmanifest`, `manifest.fi.webmanifest` and `favicon.svg`. It uses relative paths and hash-based addresses (`#/forecast`),
 so it works from any folder or subpath and needs no rewrite rules. Serve it over **HTTPS**: browsers keep IndexedDB
 data per origin (scheme, host and port), so keep the same address once people use it, and service workers (offline
 use) need HTTPS except on `localhost`.
@@ -812,7 +820,7 @@ cashflow.example.com {
     header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     header X-Content-Type-Options nosniff
     header Referrer-Policy no-referrer
-    @fresh path / /index.html /sw.js /manifest.webmanifest
+    @fresh path / /index.html /sw.js /manifest.webmanifest /manifest.fi.webmanifest
     header @fresh Cache-Control no-cache
 }
 ```
@@ -829,7 +837,7 @@ sites from showing the app in a frame, needs the header.
 
 Cashflow Planner adopts areas 1, 3, 4, 7, 8, 9 and 10 of the
 [JSP-IT application interoperability standard](https://github.com/JSP-IT-Solutions-Group/.github/blob/main/docs/interoperability/README.md),
-version **1.0.0**, and in server mode the JSP-IT Business Suite
+version **1.0.0**, and in server mode the Business Suite
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) version 1
 (summary, feed, agenda, notifications, suite bar, example data, export and import, and as a caller the cashflow
 endpoint). Its server API is for its own web page and the suite
@@ -848,7 +856,7 @@ replaces it, and the suite import is all or nothing, so both can be repeated saf
 | 10. Security, privacy and tenant isolation | Local mode: one plan per browser, nothing sent anywhere. Server mode: one organisation per installation, roles checked on every request, `HttpOnly` `SameSite=Strict` session cookies, the `X-Requested-With` header against CSRF, `Cache-Control: no-store` on the API, only the name, email address and role of each person. Both: no third-party requests, a strict Content-Security-Policy and security headers; backups, changes and CSV files are untrusted input: every field is checked, and CSV cells that a spreadsheet would run as a formula are protected. | `test/storage.test.ts`: *refuses %s*; `test/csv.test.ts`: *protects against spreadsheet formulas*; `server/test/data.test.ts`: *lets editors and administrators change the plan, but not viewers or anyone without a session*, *checks every record as the backup restore does*; the CI checks that the build has no inline scripts or styles, and the security headers in the Docker smoke test |
 | Business Suite contract (server mode) | `GET /api/suite/summary`, `/feed`, `/agenda`, `GET`/`POST`/`DELETE /api/suite/demo`, `GET /api/suite/export`, `GET`/`POST /api/suite/import`, with the person's own access token. As a caller: the cashflow endpoint of the apps in `SUITE_CASHFLOW_URLS`, with the person's own token. | `server/test/suite.test.ts`, `server/test/demo.test.ts`, `server/test/suite-export.test.ts`, `server/test/suite-cashflow.test.ts` (stand-in apps: several apps, one down, 401, 403, 404, 405, untrusted answers); `test/linked.test.tsx`; `e2e/server.spec.ts`: *shows the expected payments of other apps*; the suite's end-to-end check |
 
-The automated accessibility check is not an audit. In server mode Cashflow Planner is tested together with JSP-IT
+The automated accessibility check is not an audit. In server mode Cashflow Planner is tested together with 
 Business Suite by the suite's end-to-end check (sign-in through the suite's Keycloak, the dashboard's summary, example
 data, export and import). What it exchanges with the other
 applications is in [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications).

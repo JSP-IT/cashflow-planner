@@ -27,10 +27,13 @@ function PlanSettings() {
   const s = data.settings;
   const [companyName, setCompanyName] = useState(s.companyName);
   const [currency, setCurrency] = useState<CurrencyCode>(s.currency);
-  const [opening, setOpening] = useState(formatMoneyInput(s.openingBalance, language));
+  // The amounts are in the page's language until the person writes something (null: not touched).
+  const [openingInput, setOpening] = useState<string | null>(null);
+  const opening = openingInput ?? formatMoneyInput(s.openingBalance, language);
   const [openingDate, setOpeningDate] = useState(s.openingDate);
   const [horizon, setHorizon] = useState(String(s.horizonMonths));
-  const [minimum, setMinimum] = useState(formatMoneyInput(s.minimumBalance, language));
+  const [minimumInput, setMinimum] = useState<string | null>(null);
+  const minimum = minimumInput ?? formatMoneyInput(s.minimumBalance, language);
   const [submitted, setSubmitted] = useState(false);
 
   const openingCents = parseSignedMoney(opening);
@@ -61,6 +64,8 @@ function PlanSettings() {
       // Actuals before the new opening date no longer count; keep the cutoff only while it is inside the plan.
       actualsThrough: x.actualsThrough !== '' && x.actualsThrough < openingDate ? '' : x.actualsThrough,
     }));
+    setOpening(null);
+    setMinimum(null);
     setSubmitted(false);
     toast(t('settings.saved'));
   };
@@ -360,14 +365,16 @@ function DataSection() {
 
 export function SettingsPage() {
   const { t } = useI18n();
-  const { data } = useStoreState();
+  const { settings: s } = useStoreState().data;
+  const planKey = JSON.stringify([s.companyName, s.currency, s.openingBalance, s.openingDate, s.horizonMonths, s.minimumBalance]);
   return (
     <div className="page">
       <div className="page-head">
         <h1>{t('settings.title')}</h1>
       </div>
-      {/* The key makes the form start over with the saved values after a restore or a reset. */}
-      <PlanSettings key={`${data.settings.updatedAt}:${data.settings.language}`} />
+      {/* The key makes the form start over with the saved values after a restore or a reset, but not when the language
+          changes: what the person has typed stays. */}
+      <PlanSettings key={planKey} />
       <Categories />
       <DataSection />
       <section className="card">

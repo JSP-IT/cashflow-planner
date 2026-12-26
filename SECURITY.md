@@ -34,7 +34,7 @@ validating it.
   start whether it runs in server mode (on a static host that is a file of the build, which says local mode); there is no telemetry and no analytics.
 - **Server mode (optional):** the plan is stored on the organisation's own server in SQLite and shared by everyone
   who may sign in. It is sent only between the browser and that server; the server talks only to the configured
-  single sign-on provider and, with `SUITE_URL`, to the JSP-IT Business Suite dashboard for the suite bar (the
+  single sign-on provider and, with `SUITE_URL`, to the Business Suite dashboard for the suite bar (the
   person's number of unread notifications and the administrators' messages), and with `SUITE_CASHFLOW_URLS` to the
   cashflow endpoints of the listed suite apps (their expected payments, for the forecast). Nothing of the plan is sent
   there apart from the range of days asked.

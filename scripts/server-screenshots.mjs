@@ -24,7 +24,7 @@ const desktop = { viewport: { width: 1440, height: 1000 } };
 const fixedTime = process.env.SCREENSHOT_DATE ? new Date(`${process.env.SCREENSHOT_DATE}T10:00:00`) : null;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
 const suiteUrl = 'https://suite.example.com';
-const provider = 'JSP-IT Business Suite';
+const provider = 'Business Suite';
 
 async function context(locale, colorScheme) {
   const ctx = await browser.newContext({ ...desktop, locale, colorScheme, acceptDownloads: true, serviceWorkers: 'block' });

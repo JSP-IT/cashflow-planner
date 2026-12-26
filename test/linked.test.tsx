@@ -259,7 +259,7 @@ describe('the Plan page in server mode', () => {
   });
   const status = (role: Role) => ({
     user: { name: `Anna ${role}`, email: 'anna@example.com', role },
-    sso: { providerName: 'JSP-IT Business Suite' },
+    sso: { providerName: 'Business Suite' },
     suiteUrl: 'https://suite.example.test',
     ssoAuto: false,
     signedOut: false,
@@ -303,7 +303,7 @@ describe('the Plan page in server mode', () => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ method, url, body });
       let answer: Answer = { status: 404, body: { error: 'not_found', message: 'Not found.' } };
-      if (url === CONFIG_URL) answer = ok({ mode: 'server', providerName: 'JSP-IT Business Suite', suiteUrl: 'https://suite.example.test' });
+      if (url === CONFIG_URL) answer = ok({ mode: 'server', providerName: 'Business Suite', suiteUrl: 'https://suite.example.test' });
       else if (url === '/api/auth/status') answer = ok({ ...status(role), linkedPayments });
       else if (method === 'GET' && url === '/api/data') answer = ok(plan(links));
       else if (method === 'POST' && url === '/api/changes') answer = ok({ versions: {} });

@@ -1,4 +1,4 @@
-// Single sign-on and the JSP-IT Business Suite endpoints (integration contract version 1): summary, feed, agenda,
+// Single sign-on and the Business Suite endpoints (integration contract version 1): summary, feed, agenda,
 // notifications, demo data, and the export and import that move the plan to another installation.
 import { timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -7,7 +7,7 @@ import { APP_ID } from '../config.ts';
 import type { AppContext } from '../http.ts';
 import { cookie, parseCookies, sessionCookie } from '../http.ts';
 import { linkIdentity } from '../auth/link.ts';
-import { pickLang, SSO_ERROR_CSS, ssoErrorPage, type SsoError } from '../auth/messages.ts';
+import { pickLang, readLang, SSO_ERROR_CSS, ssoErrorPage, type SsoError } from '../auth/messages.ts';
 import { LogoutTokenError, OidcUnavailableError, roleFromToken, safeNext, type Identity, type ProviderTokens } from '../auth/oidc.ts';
 import { createSession, endProviderSessions, ROLES, SESSION_COOKIE, type Role } from '../auth/sessions.ts';
 import { dateInZone, daysBetween, isTimeZone, localDate, serverTimeZone } from '../services/dates.ts';
@@ -15,6 +15,7 @@ import { addDemo, demoStatus, removeDemo, type DemoStatus } from '../services/de
 import { SIGN_IN_LIMIT, SUITE_LIMIT } from '../rate-limit.ts';
 import { MAX_AGENDA_DAYS, suiteAgendaItems, suiteFeedItems, suiteSummaryItems } from '../services/suite.ts';
 import { MAX_NOTIFICATIONS, NOTIFICATION_DAYS, notificationKinds, suiteNotifications } from '../services/suite-notifications.ts';
+import { LANGUAGE_COOKIE } from './auth.ts';
 import { blockingCounts, EXPORT_FORMAT, EXPORT_FORMAT_VERSION, exportDocument, ImportError, importDocument, importedFrom, readImport } from '../services/suite-export.ts';
 import { isIsoDate, type Language } from '../shared.ts';
 
@@ -67,7 +68,7 @@ function sameString(a: string, b: string): boolean {
 }
 
 /**
- * Signing out of JSP-IT Business Suite, or of any app of it, ends this app's sessions too: the provider (Keycloak) posts
+ * Signing out of Business Suite, or of any app of it, ends this app's sessions too: the provider (Keycloak) posts
  * a signed logout token here, usually at the app's internal address (OpenID Connect Back-Channel Logout 1.0). The
  * signature is the authorization, so there are no cookies and no CSRF header. No rate limit either: the provider is one
  * address for everyone, and refusing it would leave people signed in.
@@ -108,13 +109,13 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
   const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
   const oidcCookie = (value: string, maxAge: number) => cookie(OIDC_COOKIE, value, config, maxAge, 'Lax', '/auth/oidc');
 
-  const errorPage = (req: FastifyRequest, reply: FastifyReply, status: number, error: SsoError, cookies: string[] = []) => {
+  const errorPage = (req: FastifyRequest, reply: FastifyReply, status: number, error: SsoError, lang: Language | null, cookies: string[] = []) => {
     if (cookies.length) reply.header('Set-Cookie', cookies);
     return reply
       .status(status)
       .header('Cache-Control', 'no-store')
       .type('text/html; charset=utf-8')
-      .send(ssoErrorPage(error, pickLang(req.headers['accept-language'])));
+      .send(ssoErrorPage(error, lang ?? pickLang(req.headers['accept-language'])));
   };
 
   // Rate limits of the routes that check a sign-in or an access token (see rate-limit.ts).
@@ -126,16 +127,21 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
 
   app.get('/auth/oidc/error.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(SSO_ERROR_CSS));
 
-  /** Starts single sign-on: the authorization code flow with PKCE, state and nonce. */
+  /**
+   * Starts single sign-on: the authorization code flow with PKCE, state and nonce. `next` is the page to return to and
+   * `lang` the language chosen in the suite, which the first page is then in.
+   */
   app.get('/auth/oidc/login', signIn, async (req, reply) => {
-    const pending = ctx.pendingLogins.begin(safeNext((req.query as { next?: unknown }).next));
-    if (!pending) return errorPage(req, reply, 503, 'unavailable');
+    const { next, lang: asked } = req.query as { next?: unknown; lang?: unknown };
+    const lang = readLang(asked);
+    const pending = ctx.pendingLogins.begin(safeNext(next), lang);
+    if (!pending) return errorPage(req, reply, 503, 'unavailable', lang);
     let target: string;
     try {
       target = await ctx.oidc.authorizationUrl(pending);
     } catch (err) {
       req.log.warn({ err }, 'single sign-on provider not reachable');
-      return errorPage(req, reply, 503, 'unavailable');
+      return errorPage(req, reply, 503, 'unavailable', lang);
     }
     return reply.header('Set-Cookie', oidcCookie(pending.state, 600)).header('Cache-Control', 'no-store').redirect(target, 303);
   });
@@ -149,23 +155,23 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     const expected = parseCookies(req.headers.cookie)[OIDC_COOKIE] ?? '';
     // The state must be the one this browser started with, and each state works once.
     const pending = state && sameString(state, expected) ? ctx.pendingLogins.finish(state) : null;
-    if (!pending) return errorPage(req, reply, 400, 'failed', cookies);
+    if (!pending) return errorPage(req, reply, 400, 'failed', null, cookies);
     if (params.has('error')) {
       req.log.info({ error: params.get('error') }, 'single sign-on refused by the provider');
-      return errorPage(req, reply, 400, 'failed', cookies);
+      return errorPage(req, reply, 400, 'failed', pending.lang, cookies);
     }
     let result: { identity: Identity; idToken: string; tokens: ProviderTokens };
     try {
       result = await ctx.oidc.finish(query, pending, ctx.now().getTime());
     } catch (err) {
-      if (err instanceof OidcUnavailableError) return errorPage(req, reply, 503, 'unavailable', cookies);
+      if (err instanceof OidcUnavailableError) return errorPage(req, reply, 503, 'unavailable', pending.lang, cookies);
       req.log.warn({ err }, 'single sign-on failed');
-      return errorPage(req, reply, 400, 'failed', cookies);
+      return errorPage(req, reply, 400, 'failed', pending.lang, cookies);
     }
     const link = linkIdentity(ctx.db, result.identity, roleFromToken(result.identity.roles, ROLES), ctx.now());
     if (!link.ok) {
       req.log.info({ reason: link.reason }, 'single sign-on refused');
-      return errorPage(req, reply, 403, link.reason, cookies);
+      return errorPage(req, reply, 403, link.reason, pending.lang, cookies);
     }
     // The person's own tokens are kept (encrypted, server-side) only when the app calls the dashboard (SUITE_URL) or
     // the other apps (SUITE_CASHFLOW_URLS).
@@ -174,11 +180,13 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     // The browser sends the SameSite=Strict session cookie from the next same-site request on, which is the web
     // client's first API call after this redirect.
     cookies.push(sessionCookie(token, config, config.sessionMaxHours * 3600));
+    // The language is kept in the browser, so the page takes it from its first session answer (GET /api/auth/status).
+    if (pending.lang) cookies.push(cookie(LANGUAGE_COOKIE, pending.lang, config, 600, 'Lax'));
     return reply.header('Set-Cookie', cookies).header('Cache-Control', 'no-store').redirect(pending.next, 303);
   });
 
   /**
-   * The person behind a JSP-IT Business Suite request, from the provider's bearer access token: linked like at sign-in,
+   * The person behind a Business Suite request, from the provider's bearer access token: linked like at sign-in,
    * with the role from the token. Answers 401, 403 or 503 itself and then returns null.
    */
   const suitePerson = async (req: FastifyRequest, reply: FastifyReply): Promise<{ lang: Language; userId: number; role: Role } | null> => {
@@ -210,7 +218,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     return { lang: pickLang(req.headers['accept-language']), userId: link.userId, role };
   };
 
-  /** Numbers for the JSP-IT Business Suite dashboard, for a bearer access token of the provider. */
+  /** Numbers for the Business Suite dashboard, for a bearer access token of the provider. */
   app.get('/api/suite/summary', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
     if (!person) return reply;
@@ -311,7 +319,7 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     });
   });
 
-  // Moving to another JSP-IT Business Suite installation: all own data out, and into an empty app. Administrators
+  // Moving to another Business Suite installation: all own data out, and into an empty app. Administrators
   // only. The person is checked before the (possibly large) body of an import is read.
   const admins = new WeakMap<FastifyRequest, { userId: number; lang: Language }>();
   const adminFirst = async (req: FastifyRequest, reply: FastifyReply) => {

@@ -1,4 +1,4 @@
-// Expected payments from other JSP-IT Business Suite apps (server mode): sent and accepted quotations of Quotation
+// Expected payments from other Business Suite apps (server mode): sent and accepted quotations of Quotation
 // Calculator, the recurring payments of contracts in Contract Reminder and the like, as their apps' cashflow endpoint
 // gives them to the person. They become one-off lines of the forecast, read-only, next to the plan's own items, so the
 // scenarios change them like any other payment. The plan keeps only what the person chose for each record (left out,

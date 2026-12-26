@@ -1,4 +1,4 @@
-// Moving the plan to another JSP-IT Business Suite installation: GET /api/suite/export, GET and POST /api/suite/import.
+// Moving the plan to another Business Suite installation: GET /api/suite/export, GET and POST /api/suite/import.
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newPlannedItem, newScenario } from '../../src/domain/defaults.ts';

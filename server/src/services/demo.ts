@@ -1,4 +1,4 @@
-// Example data for JSP-IT Business Suite (POST, DELETE and GET /api/suite/demo): the plan of the app's own example
+// Example data for Business Suite (POST, DELETE and GET /api/suite/demo): the plan of the app's own example
 // company, a small renovation business ("Rantakadun Remontti Oy", "Harbour Lane Renovations Ltd"), with planned
 // payments, three scenarios and two months of actual payments, made by a few example people and by the administrator
 // who asked for it, with changes earlier today so that the dashboard's feed has something to show.

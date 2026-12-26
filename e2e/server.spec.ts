@@ -57,7 +57,7 @@ test('an editor changes the shared plan; the change goes to the server with the 
   const changes = await playServer(context, 'editor');
   const page = await context.newPage();
   await page.goto('./#/plan');
-  await expect(page.getByRole('link', { name: 'JSP-IT Business Suite' })).toHaveAttribute('href', `${SUITE}/`);
+  await expect(page.getByRole('link', { name: 'Business Suite' })).toHaveAttribute('href', `${SUITE}/`);
   // The name gives way to the navigation on narrower screens; the email address is its title.
   await expect(page.locator('.user-name')).toHaveText('Sanna Lehtonen (editor)');
   await page.getByRole('button', { name: 'Add payment' }).click();
@@ -105,7 +105,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('./#/');
     const bell = page.getByRole('link', { name: 'Notifications, 3 unread' });
     await expect(bell).toHaveAttribute('href', `${SUITE}/notifications`);
-    await expect(page.getByRole('link', { name: 'JSP-IT Business Suite' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Business Suite' })).toBeVisible();
     await expect(page.getByText('Warning:', { exact: true })).toBeVisible();
     await expect(page.getByText('Notice:', { exact: true })).toBeVisible();
     await axe(page, `suite bar ${scheme}`);
@@ -191,7 +191,7 @@ test('shows no bell when the server has no suite bar', async ({ browser }) => {
   await playServer(context, 'editor');
   const page = await context.newPage();
   await page.goto('./#/');
-  await expect(page.getByRole('link', { name: 'JSP-IT Business Suite' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Business Suite' })).toBeVisible();
   await expect(page.locator('main h1')).toHaveCount(1);
   await expect(page.locator('.suite-bell')).toHaveCount(0);
   await expect(page.locator('.suite-banners')).toHaveCount(0);
@@ -239,7 +239,7 @@ const FULL_BAR = { ...BAR, unread: 120, unreadText: '120 unread', messages: [] }
 
 /**
  * What is wrong with the header at the page's width: a part that is cut or outside the screen, two parts on top of each
- * other, more rows than two, or a page that scrolls sideways.
+ * other, more rows than two and the thin one of the link to the suite, or a page that scrolls sideways.
  */
 const headerProblems = (page: Page) =>
   page.evaluate(() => {
@@ -278,10 +278,13 @@ for (const [locale, name] of [['fi-FI', 'Kassavirtasuunnittelu'], ['en-GB', 'Cas
       const found = await headerProblems(page);
       if (found.length) problems[width] = found;
       // Visible at every width without opening a menu, before the app's name.
-      const link = page.getByRole('link', { name: 'JSP-IT Business Suite', exact: true });
+      const link = page.getByRole('link', { name: 'Business Suite', exact: true });
       await expect(link).toBeVisible();
       const [suite, brand] = [await link.boundingBox(), await page.getByRole('link', { name, exact: true }).boundingBox()];
-      expect(suite!.x + suite!.width, `${width} px`).toBeLessThan(brand!.x);
+      // On the same row, or on a thin row of its own above it.
+      expect(suite!.x + suite!.width < brand!.x || suite!.y + suite!.height <= brand!.y, `${width} px`).toBe(true);
+      expect(suite!.height, `${width} px`).toBeGreaterThanOrEqual(24);
+      await expect(link).toHaveText('Business Suite');
       if (process.env.HEADER_PICTURES) await page.screenshot({ path: `${process.env.HEADER_PICTURES}/${locale}-${width}.png`, clip: { x: 0, y: 0, width, height: 200 } });
     }
     expect(problems).toEqual({});

@@ -3,7 +3,7 @@
 //
 // Every stored record has a stable id that never changes and a version that grows by one with every change. The
 // application stores everything in the browser; the ids and versions let a later version share the same records with
-// a server (as JSP-IT Business Suite's other browser apps do) without changing the model.
+// a server (as Business Suite's other browser apps do) without changing the model.
 
 export const LANGUAGES = ['fi', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -107,7 +107,7 @@ export interface Scenario extends RecordMeta {
 }
 
 /**
- * The plan's choices for a record of another JSP-IT Business Suite app whose expected payments the forecast shows
+ * The plan's choices for a record of another Business Suite app whose expected payments the forecast shows
  * (server mode): the app's id and the record (`source` in the app's cashflow endpoint). The payments themselves are
  * not part of the plan: the app's server asks the other apps for them with each person's own access token. The
  * choices are kept per app and record, so they survive every refresh.

@@ -99,7 +99,13 @@ function savedPrefs(): Partial<PersonalSettings> {
   }
 }
 
-function savePrefs(prefs: PersonalSettings): void {
+/** The language the person has chosen in this browser, or null. */
+export const savedLanguage = (): Language | null => savedPrefs().language ?? null;
+
+/** Saves the person's language in this browser; the other personal settings stay. */
+export const saveLanguage = (language: Language): void => savePrefs({ ...savedPrefs(), language });
+
+function savePrefs(prefs: Partial<PersonalSettings>): void {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
@@ -174,7 +180,8 @@ export class RemoteDatabase implements DataStorage {
 
   /** Replaces the whole plan on the server (administrators), in one transaction, and returns what it stored. */
   async replaceAll(data: AppData): Promise<AppData> {
-    this.prefs = personalSettings(data.settings);
+    // The language stays the person's own, whatever the backup file says.
+    this.prefs = { ...personalSettings(data.settings), language: this.prefs.language };
     savePrefs(this.prefs);
     return this.receive(await api<SharedPlan>('POST', '/api/backup', JSON.stringify(createBackup(data))));
   }

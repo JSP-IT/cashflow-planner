@@ -101,7 +101,7 @@ A scenario is the base plan with changes. The **base plan** is the plan as enter
 
 ## Expected payments from other apps (server mode)
 
-With other JSP-IT Business Suite apps configured (`SUITE_CASHFLOW_URLS`), their expected payments join the planned
+With other Business Suite apps configured (`SUITE_CASHFLOW_URLS`), their expected payments join the planned
 payments as **one-off items** on their dates, for every scenario. The rules of the integration are in
 [integrations.md](integrations.md#expected-payments-from-other-suite-apps-server-mode).
 

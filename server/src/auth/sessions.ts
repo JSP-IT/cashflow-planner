@@ -56,7 +56,7 @@ function openTokens(token: string, sealed: string): ProviderTokens | null {
 
 /**
  * Creates a session and returns the raw token. The provider's ID token is kept for signing out there and, when given,
- * the person's provider tokens (encrypted) for the server's calls to the JSP-IT Business Suite dashboard.
+ * the person's provider tokens (encrypted) for the server's calls to the Business Suite dashboard.
  */
 export function createSession(db: Db, userId: number, policy: SessionPolicy, now: Date, idToken: string, tokens: ProviderTokens | null = null): string {
   const token = randomBytes(32).toString('base64url');

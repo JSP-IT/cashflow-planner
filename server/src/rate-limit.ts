@@ -1,9 +1,9 @@
-// Rate limits of the routes that check a sign-in or a bearer access token, or call the JSP-IT Business Suite dashboard:
+// Rate limits of the routes that check a sign-in or a bearer access token, or call the Business Suite dashboard:
 // they call the single sign-on provider or the dashboard, verify signatures and write to the database, so a flood of
 // requests must not tie up the server, the provider or the dashboard.
 //
 // The limits count requests per client address (the address the server sees). Behind a reverse proxy, such as the
-// one of JSP-IT Business Suite, every person and the suite dashboard share the proxy's address, so the limits are
+// one of Business Suite, every person and the suite dashboard share the proxy's address, so the limits are
 // sized for a whole organisation and its dashboard, not for one browser.
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
@@ -15,7 +15,7 @@ const MINUTE = 60_000;
 export const SIGN_IN_LIMIT = { max: 120, timeWindow: MINUTE };
 
 /**
- * The JSP-IT Business Suite endpoints. The dashboard asks the summary and the feed when a person opens it (and keeps
+ * The Business Suite endpoints. The dashboard asks the summary and the feed when a person opens it (and keeps
  * the answers for a while), and the calendars ask the agenda every few minutes for each person.
  */
 export const SUITE_LIMIT = { max: 600, timeWindow: MINUTE };

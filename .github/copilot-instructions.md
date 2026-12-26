@@ -20,7 +20,7 @@ npm run licenses       # licences of the production dependencies
 
 ## Rules that stay
 
-- **Works alone.** Cashflow Planner must work fully without a server, JSP-IT Business Suite or any other application.
+- **Works alone.** Cashflow Planner must work fully without a server, Business Suite or any other application.
   Every integration is optional, off until it is set, and hidden when it is off.
 - **Operating modes.** Local (the default), Offline (local mode after the first visit), Server and Suite-integrated are
   supported; Isolated only as local mode. Do not add a sync engine, offline use of server mode, password sign-in, bank

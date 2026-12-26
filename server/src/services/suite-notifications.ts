@@ -1,4 +1,4 @@
-// The notifications of the JSP-IT Business Suite dashboard's bell (integration contract version 1, "Notifications
+// The notifications of the Business Suite dashboard's bell (integration contract version 1, "Notifications
 // endpoint"): what a person must know, from the data the app already has. The plan has no assignees or due dates of
 // its own; the one personal matter is the cash running short in the base plan's forecast, which editors and
 // administrators can do something about (viewers only read the plan, so they get nothing).

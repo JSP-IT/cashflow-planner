@@ -1,4 +1,4 @@
-// Calls from this app's server to the JSP-IT Business Suite dashboard and to the other apps of the suite, with the
+// Calls from this app's server to the Business Suite dashboard and to the other apps of the suite, with the
 // signed-in person's own access token (integration contract version 1, "Calls between apps"). They accept the token
 // because the provider puts every client the person has a role in into its audience. No service accounts and no
 // secrets shared between apps.
@@ -6,7 +6,7 @@ import * as client from 'openid-client';
 import type { Db } from '../db/database.ts';
 import { OidcUnavailableError, type OidcClient } from '../auth/oidc.ts';
 import { sessionProviderTokens, setSessionProviderTokens } from '../auth/sessions.ts';
-import type { Language } from '../shared.ts';
+import { APP_NAMES, appName, type Language } from '../shared.ts';
 
 /**
  * How the dashboard answered: `ok`; `sign_in` for 401; `forbidden` for 403; `unsupported` for 404 or 405 (that
@@ -44,24 +44,6 @@ export function isHttpUrl(value: unknown, max = 2000): value is string {
   }
 }
 
-/** The display names of the JSP-IT apps, by id. */
-export const SUITE_APP_NAMES: Record<string, string> = {
-  'business-checklists': 'Business Checklists',
-  'meeting-minutes': 'Meeting Minutes',
-  'office-booking': 'Office Booking',
-  'contract-reminder': 'Contract Reminder',
-  'document-expiry-tracker': 'Document Expiry Tracker',
-  'employee-onboarding': 'Employee Onboarding',
-  'quotation-calculator': 'Quotation Calculator',
-  'price-list-builder': 'Price List Builder',
-  'business-calendar': 'Business Calendar',
-  'equipment-checkout': 'Equipment Checkout',
-  'handover-log': 'Handover Log',
-  'cashflow-planner': 'Cashflow Planner',
-  'staff-manager': 'JSP-StaffManager',
-  timesheet: 'JSP-Timesheet',
-};
-
 /**
  * The host name of each app in the suite (integration contract, "Host names"): `contracts.SUITE_DOMAIN` in the browser,
  * and `contracts` inside the Compose network.
@@ -83,21 +65,16 @@ export const SUITE_HOSTS: Record<string, string> = {
   timesheet: 'timesheet',
 };
 
-/** The name shown for an app id: the JSP-IT app's name, else the id itself. */
-export function appName(app: string): string {
-  return SUITE_APP_NAMES[app] ?? app;
-}
-
 /**
  * A name for a configured app before (or without) its answer: the JSP-IT app its host name names (the app's id, or its
  * host name in the suite such as `contracts`), else the host.
  */
-export function nameForUrl(baseUrl: string): string {
+export function nameForUrl(baseUrl: string, lang: Language): string {
   const host = new URL(baseUrl).hostname;
   const id =
-    Object.keys(SUITE_APP_NAMES).find((k) => host === k || host.startsWith(`${k}.`) || host.startsWith(`${k}-`)) ??
+    Object.keys(APP_NAMES).find((k) => host === k || host.startsWith(`${k}.`) || host.startsWith(`${k}-`)) ??
     Object.keys(SUITE_HOSTS).find((k) => host === SUITE_HOSTS[k] || host.startsWith(`${SUITE_HOSTS[k]}.`));
-  return id ? SUITE_APP_NAMES[id]! : host;
+  return id ? appName(id, lang) : host;
 }
 
 /**
@@ -182,7 +159,7 @@ export class SuiteCalls {
   /** Calls the dashboard with the person's access token. Never throws; no redirects followed. */
   async call(
     url: string,
-    opts: { method: 'GET' | 'POST'; accessToken: string; lang: Language; timeoutMs: number; maxBytes?: number },
+    opts: { method: 'GET' | 'POST' | 'PUT'; body?: object; accessToken: string; lang: Language; timeoutMs: number; maxBytes?: number },
     log?: Logger,
   ): Promise<CallResult> {
     const maxBytes = opts.maxBytes ?? MAX_ANSWER_BYTES;
@@ -190,12 +167,13 @@ export class SuiteCalls {
     try {
       res = await this.fetch(url, {
         method: opts.method,
-        headers: { Accept: 'application/json', 'Accept-Language': opts.lang, Authorization: `Bearer ${opts.accessToken}` },
+        headers: { Accept: 'application/json', 'Accept-Language': opts.lang, Authorization: `Bearer ${opts.accessToken}`, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
         redirect: 'error',
         signal: AbortSignal.timeout(opts.timeoutMs),
       });
     } catch (err) {
-      log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'JSP-IT Business Suite dashboard not reachable');
+      log?.warn({ url, reason: err instanceof Error ? err.name : 'error' }, 'Business Suite dashboard not reachable');
       return { state: 'unavailable', status: 0 };
     }
     const status = res.status;
@@ -203,7 +181,7 @@ export class SuiteCalls {
     if (status === 403) return drain(res, { state: 'forbidden', status });
     if (status === 404 || status === 405) return drain(res, { state: 'unsupported', status });
     if (status < 200 || status > 299) {
-      log?.warn({ url, status }, 'JSP-IT Business Suite dashboard answered with an error');
+      log?.warn({ url, status }, 'Business Suite dashboard answered with an error');
       return drain(res, { state: 'unavailable', status });
     }
     // No content (a dismissal): fine, and nothing to read. Callers that need a body check its shape.
@@ -215,7 +193,7 @@ export class SuiteCalls {
       if (text.length > maxBytes) return { state: 'unavailable', status };
       return { state: 'ok', status, body: JSON.parse(text) as unknown };
     } catch {
-      log?.warn({ url, status }, 'JSP-IT Business Suite dashboard sent an answer that is not JSON');
+      log?.warn({ url, status }, 'Business Suite dashboard sent an answer that is not JSON');
       return { state: 'unavailable', status };
     }
   }
