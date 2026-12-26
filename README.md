@@ -552,7 +552,7 @@ everyone.
   minimum or below zero that day, and the changes made to the plan during the day (up to now), grouped by kind and
   person ("Planned payments changed: Rent, Salaries and 3 more", "By Maija Virtanen"). Without `date` and `tz` the
   day is today in the server's time zone. `mine` is `true` for the changes the person made themselves, which the
-  dashboard's **Only mine** shows; payments and balances belong to the shared plan and are nobody's own.
+  dashboard's **Only my tasks** shows; payments and balances belong to the shared plan and are nobody's own.
 - `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the suite's calendars the planned
   payments and income of up to 92 days as all-day items ("Payment due: Rent", with the amount and category), the
   actual payments recorded, and the days the forecast balance falls below the minimum or below zero. `from` and `to`

@@ -19,7 +19,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The dashboard's Today can show only your own changes of the plan (**Only mine**). Payments and balances belong to the
+- The dashboard's Today can show only your own changes of the plan (**Only my tasks**). Payments and balances belong to the
   shared plan, so they are not in that choice.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
   protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
