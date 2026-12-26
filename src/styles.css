@@ -565,6 +565,7 @@ label.checkbox {
 
 .inline-field {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.85rem;
@@ -578,6 +579,8 @@ label.checkbox {
 .inline-field select,
 .inline-field input {
   width: auto;
+  /* A long name gives way on a narrow phone. */
+  min-width: 0;
   max-width: 16rem;
   min-height: 34px;
   padding: 0.25rem 0.45rem;
@@ -736,6 +739,7 @@ label.checkbox {
 
 .toolbar {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
