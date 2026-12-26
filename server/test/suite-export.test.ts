@@ -153,7 +153,7 @@ describe('suite export', () => {
     expect(doc.data.actuals).toEqual([expect.objectContaining({ id: 'paid-1', notes: 'Paid early', sourceRef: 'row 12', createdBy: maria })]);
     // The default categories and the base plan were made by the app itself.
     expect(doc.data.categories[0]).toMatchObject({ id: 'sales', createdBy: null });
-    expect(JSON.stringify(doc)).not.toMatch(/demo\.invalid|Harbour Lane/);
+    expect(JSON.stringify(doc)).not.toMatch(/demo\.invalid|Voimala/);
   });
 
   it('round-trips: an import into another installation exports the same document', async () => {

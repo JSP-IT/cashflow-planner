@@ -553,10 +553,10 @@ Suite's compose file:
 #### Example data
 
 `POST /api/suite/demo?tz=<IANA zone>` (the time zone is optional, the server's own by default) fills the app with the
-plan of the example company, in the language of `Accept-Language` (Finnish or English): Harbour Lane Renovations Ltd
-(Rantakadun Remontti Oy), the same plan as the web page's **Load the example company**, with its planned payments,
-three scenarios and two months of actual payments, made and changed by three example people (Maija Virtanen, Juha
-Nieminen and Anna Korhonen) and by the administrator who adds it, some of it earlier today so that the dashboard's
+plan of the suite's example company, Example Ltd (Esimerkki Oy), in the language of `Accept-Language` (Finnish or
+English): the same plan as the web page's **Load the example company** under the company, people and customers that the
+suite's other apps have, with its planned payments, three scenarios and two months of actual payments, made and changed
+by three example people (Maija Virtanen, Juha Nieminen and Anna Mäkinen) and by the administrator who adds it, some of it earlier today so that the dashboard's
 feed has something to show. The plan settings (company name, opening balance and date, minimum balance, actuals
 recorded through) are filled in only while they are still those of a new plan. Adding it again replaces the earlier
 example data.

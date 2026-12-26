@@ -80,7 +80,7 @@ describe('suite demo data', () => {
 
     const viewer = await as(t, provider, 'viewer');
     const data = (await viewer.get('/api/data')).json() as SharedData;
-    expect(data.settings).toMatchObject({ companyName: 'Rantakadun Remontti Oy', openingDate: '2026-10-01', openingBalance: 3_600_000, actualsThrough: '2026-11-30' });
+    expect(data.settings).toMatchObject({ companyName: 'Esimerkki Oy', openingDate: '2026-10-01', openingBalance: 3_600_000, actualsThrough: '2026-11-30' });
     expect(data.scenarios.map((s) => s.name)).toEqual(['Perussuunnitelma', 'Asiakkaat maksavat kolme viikkoa myöhässä', 'Myynti 15 % pienempi', 'Uusi pakettiauto keväällä']);
     expect(data.items.length).toBe(18);
     expect(data.actuals.length).toBeGreaterThan(20);
@@ -97,7 +97,7 @@ describe('suite demo data', () => {
     expect(t.db.prepare('SELECT email, disabled, oidc_subject FROM users WHERE demo = 1 ORDER BY id').all()).toEqual([
       { email: 'maija.virtanen@demo.invalid', disabled: 1, oidc_subject: null },
       { email: 'juha.nieminen@demo.invalid', disabled: 1, oidc_subject: null },
-      { email: 'anna.korhonen@demo.invalid', disabled: 1, oidc_subject: null },
+      { email: 'anna.makinen@demo.invalid', disabled: 1, oidc_subject: null },
     ]);
     expect(status.items).toBe(count(t, 'SELECT COUNT(*) AS n FROM records WHERE demo = 1') + 3);
 
@@ -222,6 +222,6 @@ describe('suite demo data', () => {
     const filled = ((await editor2.get('/api/data')).json() as SharedData).settings;
     await editor2.post('/api/changes', { settings: { ...filled, minimumBalance: 100, version: filled.version + 1 }, base: { 'settings:default': filled.version } });
     await call(t2, 'DELETE', '/api/suite/demo', await provider.sign(ADMIN));
-    expect(((await editor2.get('/api/data')).json() as SharedData).settings).toMatchObject({ companyName: 'Harbour Lane Renovations Ltd', minimumBalance: 100 });
+    expect(((await editor2.get('/api/data')).json() as SharedData).settings).toMatchObject({ companyName: 'Example Ltd', minimumBalance: 100 });
   });
 });
