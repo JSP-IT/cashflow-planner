@@ -42,8 +42,16 @@ type Who = 'me' | 'maija' | 'juha' | 'anna';
 const PEOPLE: { key: Exclude<Who, 'me'>; name: string; email: string; role: Role }[] = [
   { key: 'maija', name: 'Maija Virtanen', email: 'maija.virtanen@demo.invalid', role: 'editor' },
   { key: 'juha', name: 'Juha Nieminen', email: 'juha.nieminen@demo.invalid', role: 'editor' },
-  { key: 'anna', name: 'Anna Korhonen', email: 'anna.korhonen@demo.invalid', role: 'admin' },
+  { key: 'anna', name: 'Anna Mäkinen', email: 'anna.makinen@demo.invalid', role: 'admin' },
 ];
+
+/** The suite's example company, the same as in the other apps, in the place of the plan's own example company. */
+const COMPANY: Record<Language, string> = { fi: 'Esimerkki Oy', en: 'Example Ltd' };
+/** A payment of one of its customers, in the place of a customer that the other apps do not know. */
+const STAIRWELL: Record<Language, { name: string; notes: string }> = {
+  fi: { name: 'Pukuhuoneiden remontti, Kuntosali Voimala Oy', notes: 'Maksuehto 14 pv.' },
+  en: { name: 'Changing room renovation, Voimala Gym Ltd', notes: 'Payment term 14 days.' },
+};
 
 /** When and by whom: `day` days before today (0 is today) at a wall-clock time in the requested time zone. */
 interface Stamp {
@@ -209,6 +217,8 @@ export function addDemo(db: Db, opts: { userId: number; lang: Language; tz: stri
     translateDefaults(db, lang, now);
     const ts = now.toISOString();
     const sample = sampleData(lang, today);
+    sample.settings.companyName = COMPANY[lang];
+    for (const item of sample.items) if (item.sourceRef === 'stairwell') Object.assign(item, STAIRWELL[lang]);
     const scenarios = sample.scenarios.filter((s) => s.id !== BASE_SCENARIO_ID);
     const existingCategories = new Set((db.prepare("SELECT id FROM records WHERE kind = 'categories'").all() as { id: string }[]).map((r) => r.id));
     const newCategories = sample.categories.filter((c) => !existingCategories.has(c.id));
