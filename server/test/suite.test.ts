@@ -146,13 +146,13 @@ describe('suite agenda', () => {
     const body = res.json();
     expect(body).toMatchObject({ contract: 1, app: 'cashflow-planner', from: '2026-12-01', to: '2027-01-31' });
     expect(body.items).toEqual([
-      { id: 'actual:paid-1', kind: 'agenda', time: '2026-12-03T00:00:00+02:00', allDay: true, title: 'Paid: Card terminal', detail: '€350.00 · Purchases', tone: 'good', url: `${PUBLIC_URL}/#/actuals` },
-      { id: 'balance:low:2026-12-07', kind: 'agenda', time: '2026-12-07T00:00:00+02:00', allDay: true, title: 'Cash falls below the minimum balance', detail: 'Forecast balance at the end of the day €7,650.00', tone: 'warning', url: `${PUBLIC_URL}/#/forecast` },
-      { id: `payment:${rent.id}:2026-12-07`, kind: 'agenda', time: '2026-12-07T00:00:00+02:00', allDay: true, title: 'Payment due: Workshop rent', detail: '€2,000.00 · Rent and premises', tone: 'warning', url: `${PUBLIC_URL}/#/plan` },
-      { id: `payment:${sale.id}:2026-12-10`, kind: 'agenda', time: '2026-12-10T00:00:00+02:00', allDay: true, title: 'Income expected: Kitchen renovation', detail: '€1,000.00 · Sales', tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
-      { id: `payment:${rent.id}:2027-01-07`, kind: 'agenda', time: '2027-01-07T00:00:00+02:00', allDay: true, title: 'Payment due: Workshop rent', detail: '€2,000.00 · Rent and premises', tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
-      { id: 'balance:negative:2027-01-15', kind: 'agenda', time: '2027-01-15T00:00:00+02:00', allDay: true, title: 'Cash runs out: the balance turns negative', detail: 'Forecast balance at the end of the day -€2,350.00', tone: 'danger', url: `${PUBLIC_URL}/#/forecast` },
-      { id: `payment:${tax.id}:2027-01-15`, kind: 'agenda', time: '2027-01-15T00:00:00+02:00', allDay: true, title: 'Payment due: Tax', detail: '€9,000.00', tone: 'neutral', url: `${PUBLIC_URL}/#/plan` },
+      { id: 'actual:paid-1', kind: 'agenda', time: '2026-12-03T00:00:00+02:00', allDay: true, title: 'Paid: Card terminal', detail: '€350.00 · Purchases', tone: 'good', url: `${PUBLIC_URL}/#/actuals`, mine: false },
+      { id: 'balance:low:2026-12-07', kind: 'agenda', time: '2026-12-07T00:00:00+02:00', allDay: true, title: 'Cash falls below the minimum balance', detail: 'Forecast balance at the end of the day €7,650.00', tone: 'warning', url: `${PUBLIC_URL}/#/forecast`, mine: false },
+      { id: `payment:${rent.id}:2026-12-07`, kind: 'agenda', time: '2026-12-07T00:00:00+02:00', allDay: true, title: 'Payment due: Workshop rent', detail: '€2,000.00 · Rent and premises', tone: 'warning', url: `${PUBLIC_URL}/#/plan`, mine: false },
+      { id: `payment:${sale.id}:2026-12-10`, kind: 'agenda', time: '2026-12-10T00:00:00+02:00', allDay: true, title: 'Income expected: Kitchen renovation', detail: '€1,000.00 · Sales', tone: 'neutral', url: `${PUBLIC_URL}/#/plan`, mine: false },
+      { id: `payment:${rent.id}:2027-01-07`, kind: 'agenda', time: '2027-01-07T00:00:00+02:00', allDay: true, title: 'Payment due: Workshop rent', detail: '€2,000.00 · Rent and premises', tone: 'neutral', url: `${PUBLIC_URL}/#/plan`, mine: false },
+      { id: 'balance:negative:2027-01-15', kind: 'agenda', time: '2027-01-15T00:00:00+02:00', allDay: true, title: 'Cash runs out: the balance turns negative', detail: 'Forecast balance at the end of the day -€2,350.00', tone: 'danger', url: `${PUBLIC_URL}/#/forecast`, mine: false },
+      { id: `payment:${tax.id}:2027-01-15`, kind: 'agenda', time: '2027-01-15T00:00:00+02:00', allDay: true, title: 'Payment due: Tax', detail: '€9,000.00', tone: 'neutral', url: `${PUBLIC_URL}/#/plan`, mine: false },
     ]);
     for (const item of body.items) expect(item.id).toMatch(/^[a-z0-9_.:-]{1,80}$/);
 
@@ -198,6 +198,130 @@ describe('suite feed', () => {
     // Another day shows that day's payments only.
     const tenth = (await get(t, '/api/suite/feed?date=2026-12-10&tz=Europe/Helsinki', token, 'fi')).json();
     expect(tenth.items.map((i: { title: string }) => i.title)).toEqual(['Tulo odotettavissa: Kitchen renovation']);
+  });
+});
+
+// Today on the dashboard: it must show what the app and the card's numbers count, and nothing that the app does not call late.
+describe('the same logic as in the app', () => {
+  const ROLES = ['viewer', 'editor', 'admin'];
+  type Item = { id: string; kind: string; time: string; title: string; detail?: string; tone: string; mine: boolean };
+  const tokenOf = (role: string) => provider.sign(person(`sub-${role}`, `${role}@example.com`, CLIENT_ID, role));
+  const agenda = async (t: TestApp, token: string, from: string, to: string, scope = '&scope=all') => {
+    const res = await get(t, `/api/suite/agenda?from=${from}&to=${to}&tz=Europe/Helsinki${scope}`, token);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().items as Item[];
+  };
+  const day = (i: Item) => i.time.slice(0, 10);
+  const isAlert = (i: Item) => i.id.startsWith('balance:');
+  /** The euros of the items, from their details: "€2,000.00 · Rent and premises". */
+  const euros = (items: Item[]) => items.reduce((sum, i) => sum + Number(i.detail!.split(' · ')[0]!.replace(/[€,]/g, '')), 0);
+  const numbers = async (t: TestApp, token: string) => {
+    const items = (await get(t, '/api/suite/summary', token)).json().items as { id: string; value: number; tone: string }[];
+    return Object.fromEntries(items.map((i) => [i.id, i]));
+  };
+
+  it.each(ROLES)('gives a %s the payments and income that the numbers count, and the same day in the feed', async (role) => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T09:00:00`));
+    await plan(t);
+    const token = await tokenOf(role);
+    const { payments_due, income_due, balance_today } = await numbers(t, token);
+    const week = await agenda(t, token, TODAY, '2026-12-13');
+    expect(euros(week.filter((i) => i.title.startsWith('Payment due')))).toBe(payments_due!.value);
+    expect(euros(week.filter((i) => i.title.startsWith('Income expected')))).toBe(income_due!.value);
+    // The cash is short today, on the card and in the list.
+    expect(balance_today!.tone).toBe('warning');
+    expect(week.filter((i) => day(i) === TODAY).map((i) => [i.title, i.tone])).toEqual([
+      ['Cash falls below the minimum balance', 'warning'],
+      ['Payment due: Workshop rent', 'warning'],
+    ]);
+    const feed = (await get(t, `/api/suite/feed?date=${TODAY}&tz=Europe/Helsinki`, token)).json().items as Item[];
+    expect(feed.filter((i) => i.kind === 'agenda')).toEqual(week.filter((i) => day(i) === TODAY));
+  });
+
+  it.each(ROLES)('never calls a planned payment late for a %s: the app counts it as paid once its day has passed', async (role) => {
+    const t = await makeApp(serverConfig(provider), new Date('2026-12-20T09:00:00'));
+    const { editor } = await plan(t);
+    const token = await tokenOf(role);
+    // Nothing is recorded: the rent of the 7th and the sale of the 10th are in the balance as planned.
+    expect((await numbers(t, token)).balance_today!.value).toBe(9000);
+    const past = (await agenda(t, token, '2026-12-01', '2026-12-19')).map((i) => [i.title, i.tone]);
+    expect(past).toEqual([
+      ['Payment due: Workshop rent', 'neutral'],
+      ['Income expected: Kitchen renovation', 'neutral'],
+    ]);
+    // Recorded: the actual payments, done, are there instead.
+    const data = (await editor.get('/api/data')).json() as SharedData;
+    const now = new Date().toISOString();
+    const paid: Actual = { id: 'paid-1', version: 1, createdAt: now, updatedAt: now, date: '2026-12-08', name: 'Workshop rent', direction: 'out', amount: 200_000, categoryId: 'premises', notes: '', source: 'manual', sourceRef: '' };
+    const res = await editor.post('/api/changes', { settings: { ...data.settings, actualsThrough: '2026-12-19', version: 3 }, put: { actuals: [paid] }, base: { 'settings:default': 2 } });
+    expect(res.statusCode, res.body).toBe(200);
+    // Without the sale the cash is below the buffer from the 8th, and still today.
+    expect((await agenda(t, token, '2026-12-01', '2026-12-19')).map((i) => [i.title, i.tone])).toEqual([
+      ['Paid: Workshop rent', 'good'],
+      ['Cash falls below the minimum balance', 'warning'],
+    ]);
+  });
+
+  it.each(ROLES)('keeps a shortage of cash for a %s while it goes on, and tells of the next one when it is over', async (role) => {
+    const t = await makeApp(serverConfig(provider), new Date('2026-12-09T09:00:00'));
+    await plan(t);
+    const token = await tokenOf(role);
+    const alerts = async (scope?: string) => (await agenda(t, token, '2026-12-01', '2027-01-31', scope)).filter(isAlert).map((i) => [i.id, i.tone]);
+    // Below the buffer from the 7th until the sale on the 10th.
+    expect((await numbers(t, token)).balance_today!.tone).toBe('warning');
+    expect(await alerts()).toEqual([['balance:low:2026-12-07', 'warning']]);
+
+    t.clock.now = new Date('2026-12-11T09:00:00');
+    expect((await numbers(t, token)).balance_today!.tone).toBe('neutral');
+    // The one of the 7th is over. The next begins with the rent of January and turns negative with the tax.
+    expect(await alerts()).toEqual([
+      ['balance:low:2027-01-07', 'warning'],
+      ['balance:negative:2027-01-15', 'danger'],
+    ]);
+    // Without the scope the same days as before, but what is over is not shown as if it waited for something.
+    for (const scope of ['', '&scope=', '&scope=team']) {
+      expect(await alerts(scope), scope).toEqual([
+        ['balance:low:2026-12-07', 'neutral'],
+        ['balance:negative:2027-01-15', 'danger'],
+      ]);
+    }
+  });
+
+  it.each(ROLES)('adds no payments for a %s with the scope: everyone sees the whole plan', async (role) => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T09:00:00`));
+    await plan(t);
+    const token = await tokenOf(role);
+    const payments = (items: Item[]) => items.filter((i) => !isAlert(i));
+    const without = payments(await agenda(t, token, '2026-12-01', '2027-02-28', ''));
+    expect(without).toHaveLength(5);
+    expect(payments(await agenda(t, token, '2026-12-01', '2027-02-28'))).toEqual(without);
+  });
+
+  it('shows nothing late in the example data of the suite unless the cash is short today', async () => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T09:00:00`));
+    const token = await tokenOf('admin');
+    const res = await t.app.inject({ method: 'POST', url: '/api/suite/demo?tz=Europe/Helsinki', headers: { authorization: `Bearer ${token}` } });
+    expect(res.statusCode, res.body).toBe(200);
+    const late = (await agenda(t, token, '2026-09-14', '2026-12-06')).filter((i) => i.tone === 'warning' || i.tone === 'danger');
+    expect((await numbers(t, token)).balance_today!.tone).toBe('neutral');
+    expect(late).toEqual([]);
+  });
+
+  it.each(ROLES)('tells a %s which changes of the plan are their own, by the user and not by the name', async (role) => {
+    const t = await makeApp(serverConfig(provider), new Date(`${TODAY}T08:00:00`));
+    await plan(t);
+    const admin = await as(t, provider, 'admin');
+    await admin.post('/api/changes', { put: { items: [plain({ name: 'Invoice', direction: 'in', amount: 10_000, date: '2027-02-01' })] } });
+    const mine = async (token: string) => {
+      const items = (await get(t, `/api/suite/feed?date=${TODAY}&tz=Europe/Helsinki`, token)).json().items as Item[];
+      expect(items.filter((i) => i.kind === 'agenda').every((i) => i.mine === false)).toBe(true);
+      return items.filter((i) => i.kind === 'activity').map((i) => [i.detail, i.mine]);
+    };
+    const own = await mine(await tokenOf(role));
+    expect(own).toHaveLength(3);
+    for (const [detail, is] of own) expect(is, String(detail)).toBe(detail === `By Test sub-${role}`);
+    const namesake = await provider.sign({ ...person('sub-other', 'other@example.com', CLIENT_ID, role), name: 'Test sub-editor' });
+    expect((await mine(namesake)).every(([, is]) => is === false)).toBe(true);
   });
 });
 

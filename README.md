@@ -551,11 +551,17 @@ everyone.
   expected on the day, the actual payments recorded for the day, a warning when the forecast balance falls below the
   minimum or below zero that day, and the changes made to the plan during the day (up to now), grouped by kind and
   person ("Planned payments changed: Rent, Salaries and 3 more", "By Maija Virtanen"). Without `date` and `tz` the
-  day is today in the server's time zone.
+  day is today in the server's time zone. `mine` is `true` for the changes the person made themselves, which the
+  dashboard's **Only mine** shows; payments and balances belong to the shared plan and are nobody's own.
 - `GET /api/suite/agenda?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>` gives the suite's calendars the planned
   payments and income of up to 92 days as all-day items ("Payment due: Rent", with the amount and category), the
   actual payments recorded, and the days the forecast balance falls below the minimum or below zero. `from` and `to`
   are required; a missing or invalid value, `to` before `from` or more than 92 days answers 400.
+  - **Nothing is called late.** A planned payment whose day has passed counts as paid in the forecast until actual payments
+    replace it, so the dashboard's Today does not list it as overdue.
+  - **A shortage of cash** stays under "Overdue or waiting" in Today while it goes on, and leaves when the balance is back
+    above the minimum. With `scope=all`, which Today uses, the agenda has the shortage that goes on or else the next one
+    ahead, as in the bell; without it, the first one of the forecast.
 - `GET /api/suite/notifications?since=<RFC 3339 time>` gives the dashboard's bell the person's notifications (see
   below). Without `since` it looks 30 days back; an invalid value answers 400.
 - `GET`, `POST` and `DELETE /api/suite/demo` show, add and remove the suite's example data. `GET` needs a role in the

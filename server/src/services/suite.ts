@@ -39,6 +39,11 @@ export interface FeedItem {
   detail?: string;
   tone: Tone;
   url: string;
+  /**
+   * Whether the person did this themselves. Payments and balances belong to the organisation's shared plan and have no
+   * responsible person, so they are nobody's own.
+   */
+  mine: boolean;
 }
 
 /** The day of the feed: a calendar date and the IANA time zone that defines it. */
@@ -177,6 +182,48 @@ function balanceOn(forecast: Forecast, date: string): number {
   return balance;
 }
 
+/** A stretch of days whose end-of-day balance is below the minimum balance (or below zero without one). */
+export interface Shortage {
+  /** The first day of the stretch. */
+  start: string;
+  /** The first day of the stretch the balance is below zero, or null. */
+  negative: string | null;
+  /** The lowest balance of the stretch and the first day it is reached. */
+  lowest: number;
+  lowestDate: string;
+}
+
+/**
+ * The shortage that concerns the person now: the first stretch below the threshold (the minimum balance, or zero
+ * without one) that has not ended before `today`, within the forecast's range. A stretch that began before today and
+ * goes on keeps its start, so the bell's notification stays the same from day to day. Null when there is none, or when the
+ * forecast has ended.
+ */
+export function shortageAhead(forecast: Forecast, minimumBalance: number, today: string): Shortage | null {
+  if (today > forecast.end) return null;
+  const threshold = Math.max(0, minimumBalance);
+  const below = (balance: number) => balance < threshold;
+  const days = forecast.daily;
+  for (let i = 0; i < days.length; i++) {
+    const day = days[i]!;
+    if (!below(day.balance) || (i > 0 && below(days[i - 1]!.balance))) continue;
+    const shortage: Shortage = { start: day.date, negative: null, lowest: day.balance, lowestDate: day.date };
+    let j = i;
+    for (; j < days.length && below(days[j]!.balance); j++) {
+      const d = days[j]!;
+      if (shortage.negative === null && d.balance < 0) shortage.negative = d.date;
+      if (d.balance < shortage.lowest) {
+        shortage.lowest = d.balance;
+        shortage.lowestDate = d.date;
+      }
+    }
+    // The stretch lasts until the day before the balance is back up, or to the end of the forecast.
+    const last = j < days.length ? addDays(days[j]!.date, -1) : forecast.end;
+    if (last >= today) return shortage;
+  }
+  return null;
+}
+
 /** Danger below zero, a warning below the minimum balance; never for a value shown as zero (the contract's rule). */
 const toneOf = (balance: number, minimum: number): Tone =>
   wholeUnits(balance) === 0 ? 'neutral' : balance < 0 ? 'danger' : minimum > 0 && balance < minimum ? 'warning' : 'neutral';
@@ -243,8 +290,14 @@ const byTime = (a: { at: number; item: FeedItem }, b: { at: number; item: FeedIt
  * income on its due date, the actual payments of the days the forecast uses actuals for (done, so "good"), and the
  * days the balance first falls below the minimum balance and below zero. All are all-day items: the plan has dates,
  * not times. A payment due today is a warning, and a negative balance a danger. The nearest 500 are kept.
+ *
+ * Nothing is late in this app: a planned payment whose day has passed counts as paid in the balance until actual
+ * payments replace it, so it is neutral. Only a shortage of cash that goes on keeps its tone after its first day.
+ *
+ * With `all` (the dashboard's `scope=all`) the balance days are those of the shortage the app's bell tells about: the one
+ * that goes on or the next one ahead, also when an earlier one is over.
  */
-export function suiteAgendaItems(db: Db, lang: Language, publicUrl: string, range: AgendaRange, today: string): FeedItem[] {
+export function suiteAgendaItems(db: Db, lang: Language, publicUrl: string, range: AgendaRange, today: string, all: boolean): FeedItem[] {
   const base = basePlan(db);
   if (!base) return [];
   const { plan, forecast } = base;
@@ -270,6 +323,7 @@ export function suiteAgendaItems(db: Db, lang: Language, publicUrl: string, rang
         ...(detail ? { detail: clip(detail, 200) } : {}),
         tone,
         url,
+        mine: false,
       },
     });
 
@@ -286,16 +340,20 @@ export function suiteAgendaItems(db: Db, lang: Language, publicUrl: string, rang
       add(f.date, `actual:${idPart(f.sourceId)}`, fill(l[key], { name: f.name }), detail, 'good', pageUrl(publicUrl, 'actuals'));
     }
   }
+  const shortage = shortageAhead(forecast, plan.settings.minimumBalance, today);
+  const low = all ? (shortage?.start ?? null) : forecast.firstBelowMinimum;
+  const negative = all ? (shortage?.negative ?? null) : forecast.firstNegative;
   const alerts: [string | null, 'belowMinimum' | 'negative', Tone][] = [
-    [forecast.firstBelowMinimum, 'belowMinimum', 'warning'],
-    [forecast.firstNegative, 'negative', 'danger'],
+    [low, 'belowMinimum', 'warning'],
+    [negative, 'negative', 'danger'],
   ];
   for (const [date, key, tone] of alerts) {
     // Below zero is also below the minimum: the stronger alert is enough on the same day.
     if (date === null || date < range.from || date > range.to) continue;
-    if (key === 'belowMinimum' && forecast.firstNegative === date) continue;
+    if (key === 'belowMinimum' && negative === date) continue;
+    const over = date < today && (!shortage || date < shortage.start);
     const detail = fill(l.balanceDetail, { amount: money(balanceOn(forecast, date)) });
-    add(date, `balance:${key === 'negative' ? 'negative' : 'low'}:${date}`, l[key], detail, tone, pageUrl(publicUrl, 'forecast'));
+    add(date, `balance:${key === 'negative' ? 'negative' : 'low'}:${date}`, l[key], detail, over ? 'neutral' : tone, pageUrl(publicUrl, 'forecast'));
   }
 
   // The nearest ones: from today on first, then the past, latest first.
@@ -321,9 +379,10 @@ interface ActivityRow {
 /**
  * The day's agenda items and the changes of the plan during the day, up to now: per kind of record and person, the
  * names of what they added or changed (an import of a thousand actual payments is one item), and the plan settings.
- * The choices for records of other apps (links) have no names and are left out.
+ * The choices for records of other apps (links) have no names and are left out. What the person changed is theirs
+ * (`mine`), by their user in this app, never by name.
  */
-export function suiteFeedItems(db: Db, lang: Language, publicUrl: string, day: FeedDay, now: Date, today: string): FeedItem[] {
+export function suiteFeedItems(db: Db, userId: number, lang: Language, publicUrl: string, day: FeedDay, now: Date, today: string): FeedItem[] {
   const l = feedLabels[lang];
   const start = new Date(startOfDayInZone(day.date, day.tz)).toISOString();
   const endMs = Math.min(startOfDayInZone(addDays(day.date, 1), day.tz), now.getTime() + 1);
@@ -340,7 +399,7 @@ export function suiteFeedItems(db: Db, lang: Language, publicUrl: string, day: F
     )
     .all(start, end, start, end) as unknown as ActivityRow[];
 
-  const items = suiteAgendaItems(db, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz }, today).map((item) => ({ at: Date.parse(item.time), item }));
+  const items = suiteAgendaItems(db, lang, publicUrl, { from: day.date, to: day.date, tz: day.tz }, today, true).map((item) => ({ at: Date.parse(item.time), item }));
 
   // The day's changes, grouped by kind and by the person who made them (who changed a record last).
   const groups = new Map<string, { kind: ActivityRow['kind']; by: string | null; userId: number | null; at: string; names: string[] }>();
@@ -348,12 +407,12 @@ export function suiteFeedItems(db: Db, lang: Language, publicUrl: string, day: F
     // Created during the day and not changed since: the creator; otherwise who changed it last.
     const changed = r.updated_at >= start && r.updated_at < end;
     const at = changed ? r.updated_at : r.created_at;
-    const userId = changed ? r.updated_by : r.created_by;
+    const byId = changed ? r.updated_by : r.created_by;
     const by = changed ? r.updated_by_name : r.created_by_name;
     // Records the app created by itself (the defaults of a new plan) are nobody's activity.
-    if (userId === null) continue;
-    const key = `${r.kind}:${userId}`;
-    const group = groups.get(key) ?? { kind: r.kind, by, userId, at, names: [] };
+    if (byId === null) continue;
+    const key = `${r.kind}:${byId}`;
+    const group = groups.get(key) ?? { kind: r.kind, by, userId: byId, at, names: [] };
     if (at > group.at) group.at = at;
     if (r.kind !== 'settings') group.names.push((JSON.parse(r.data) as { name: string }).name);
     groups.set(key, group);
@@ -379,6 +438,7 @@ export function suiteFeedItems(db: Db, lang: Language, publicUrl: string, day: F
         ...(g.by ? { detail: clip(fill(l.by, { name: g.by }), 200) } : {}),
         tone: 'neutral',
         url: url[g.kind],
+        mine: g.userId === userId,
       },
     });
   }

@@ -12,8 +12,15 @@ All notable changes to this project are documented in this file. The format is b
   in local mode as before, and if single sign-on (`OIDC_ISSUER`) is set as well, the server does not start and tells
   why, so that nobody opens connections by mistake.
 
+### Fixed
+
+- A shortage of cash that is already over is no longer listed as waiting in the dashboard's Today in JSP-IT Business Suite,
+  and it no longer hides the next shortage ahead. Today now tells of the same shortage as the bell.
+
 ### Changed
 
+- The dashboard's Today can show only your own changes of the plan (**Only mine**). Payments and balances belong to the
+  shared plan, so they are not in that choice.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The
   protection holds also on web hosts that cannot send headers. A new test in a real browser goes through local mode
   and checks that nothing is sent anywhere.

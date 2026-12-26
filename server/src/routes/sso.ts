@@ -189,12 +189,13 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     // Without them: today in the app's own time zone.
     const day = { date: q.date ?? localDate(ctx.now()), tz: q.tz ?? serverTimeZone() };
     const today = dateInZone(ctx.now().getTime(), day.tz);
-    return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.db, person.lang, config.publicUrl ?? '', day, ctx.now(), today) };
+    return { contract: 1, app: APP_ID, date: day.date, items: suiteFeedItems(ctx.db, person.userId, person.lang, config.publicUrl ?? '', day, ctx.now(), today) };
   });
 
   /**
    * The payments, income and balance warnings of a range of days for the suite's calendars:
-   * `?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>`. The same items as the feed's agenda items.
+   * `?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=<IANA zone>`. With `scope=all`, as the dashboard's Today asks, the same items as
+   * the feed's agenda items; an unknown scope is ignored.
    */
   app.get('/api/suite/agenda', suite, async (req, reply) => {
     const person = await suitePerson(req, reply);
@@ -202,7 +203,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
     const q = agendaQuery.parse(req.query);
     const range = { from: q.from, to: q.to, tz: q.tz ?? serverTimeZone() };
     const today = dateInZone(ctx.now().getTime(), range.tz);
-    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.db, person.lang, config.publicUrl ?? '', range, today) };
+    const all = (req.query as { scope?: unknown }).scope === 'all';
+    return { contract: 1, app: APP_ID, from: range.from, to: range.to, items: suiteAgendaItems(ctx.db, person.lang, config.publicUrl ?? '', range, today, all) };
   });
 
   /**
