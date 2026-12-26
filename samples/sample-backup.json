@@ -3,10 +3,10 @@
   "formatVersion": 1,
   "version": 1,
   "app": "cashflow-planner",
-  "exportedAt": "2026-12-09T15:43:59.032Z",
+  "exportedAt": "2026-12-26T14:13:52.146Z",
   "settings": {
-    "version": 5,
-    "updatedAt": "2026-12-09T15:43:55.907Z",
+    "version": 3,
+    "updatedAt": "2026-12-26T14:13:48.794Z",
     "language": "en",
     "currency": "EUR",
     "companyName": "Harbour Lane Renovations Ltd",
@@ -22,64 +22,64 @@
     {
       "id": "sales",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Sales",
       "direction": "in"
     },
     {
       "id": "other-income",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Other income",
       "direction": "in"
     },
     {
       "id": "salaries",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Salaries",
       "direction": "out"
     },
     {
       "id": "premises",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Rent and premises",
       "direction": "out"
     },
     {
       "id": "purchases",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Purchases",
       "direction": "out"
     },
     {
       "id": "taxes",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Taxes and VAT",
       "direction": "out"
     },
     {
       "id": "loans",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Loans and financing",
       "direction": "out"
     },
     {
       "id": "other-costs",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Other costs",
       "direction": "out"
     }
@@ -88,8 +88,8 @@
     {
       "id": "base",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Base plan",
       "description": "The plan as entered, without changes.",
       "color": 0,
@@ -100,10 +100,10 @@
       "excludedItemIds": []
     },
     {
-      "id": "7ae35e91-7eae-4b1f-8a41-a0859424e03f",
+      "id": "0e3ee4dd-4006-4346-bdfb-5e579d6383b3",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Customers pay three weeks late",
       "description": "All income arrives 21 days later than planned.",
       "color": 1,
@@ -114,10 +114,10 @@
       "excludedItemIds": []
     },
     {
-      "id": "8a4c8f9b-c98b-4cf9-ab2f-e83269533804",
+      "id": "1f3fd61d-5f95-4172-8139-7d3532f95ad7",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Sales 15 % lower",
       "description": "Every income payment is 15 % smaller than planned.",
       "color": 2,
@@ -128,10 +128,10 @@
       "excludedItemIds": []
     },
     {
-      "id": "3457e51f-1bcc-46c4-bc3e-a9e9d770cdf3",
+      "id": "534a3104-2b68-4759-bd64-ddd7f8ad19c0",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "New van in spring",
       "description": "Replaces the leased vans with an own van: a down payment and a loan.",
       "color": 3,
@@ -140,16 +140,16 @@
       "incomeDelayDays": 0,
       "expenseDelayDays": 0,
       "excludedItemIds": [
-        "61368b6f-b2ce-4c8c-8ef3-b736da8c45d0"
+        "d5d8f8f3-e2ff-470a-ba93-e237acd49d52"
       ]
     }
   ],
   "items": [
     {
-      "id": "a2e67887-0f6a-43b8-9d40-c81d902c77f8",
+      "id": "bedb3e69-7c3b-4718-a0a1-43c23340c828",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Private customers",
       "direction": "in",
       "amount": 540000,
@@ -168,10 +168,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "0b108078-53d2-4e42-8df6-29a6ac7b79ed",
+      "id": "7b35d17b-3d9c-4e17-ba0f-b450f9b3d7fa",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Housing company maintenance contracts",
       "direction": "in",
       "amount": 1280000,
@@ -190,10 +190,10 @@
       "sourceRef": "contracts"
     },
     {
-      "id": "822a6c16-0def-4f65-9462-85f628dd77be",
+      "id": "c5923065-ec43-417e-abe7-61899e847f85",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Stairwell renovation, Seaside Housing Company",
       "direction": "in",
       "amount": 3137500,
@@ -212,10 +212,10 @@
       "sourceRef": "stairwell"
     },
     {
-      "id": "ae8fcb12-f9c2-4f90-bf0d-d941efe306e3",
+      "id": "6705fdf0-bb63-4754-bb93-4942e588029c",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Facade project, first instalment",
       "direction": "in",
       "amount": 1800000,
@@ -234,10 +234,10 @@
       "sourceRef": "facade1"
     },
     {
-      "id": "8e018c50-05c0-4e70-a5c2-6dd0faa337d8",
+      "id": "507b7cbb-05b0-43c4-b1ff-0bc423ee3338",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Facade project, final instalment",
       "direction": "in",
       "amount": 2400000,
@@ -256,10 +256,10 @@
       "sourceRef": "facade2"
     },
     {
-      "id": "7eaf0042-d1ff-4d90-9ef0-f6f6963f7f67",
+      "id": "af540766-1928-42b7-b401-08ac5f10efdd",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Salaries",
       "direction": "out",
       "amount": 1460000,
@@ -278,10 +278,10 @@
       "sourceRef": "salaries"
     },
     {
-      "id": "227a08e3-f10f-4abc-85a6-039a73f419aa",
+      "id": "3590fe17-4538-4f6b-991f-ef908f8ad127",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Withholding tax and employer contributions",
       "direction": "out",
       "amount": 520000,
@@ -300,10 +300,10 @@
       "sourceRef": "employer"
     },
     {
-      "id": "e0eeaeef-52c8-4a71-be11-dee7264505d4",
+      "id": "dfd458e9-4d40-49ab-8dfa-d417b09d32e5",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "VAT",
       "direction": "out",
       "amount": 380000,
@@ -322,10 +322,10 @@
       "sourceRef": "vat"
     },
     {
-      "id": "eaa3f037-4275-4cbc-a5c6-d7e284fa0992",
+      "id": "5f4210cf-496e-4517-9a37-624472c56a4d",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Prepayment of income tax",
       "direction": "out",
       "amount": 190000,
@@ -344,10 +344,10 @@
       "sourceRef": "prepaid"
     },
     {
-      "id": "852761be-6ac5-439c-9a7d-f6b2fcad079f",
+      "id": "a9416aa8-e7cb-4ed0-af7f-1279ea779846",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Workshop rent",
       "direction": "out",
       "amount": 215000,
@@ -366,10 +366,10 @@
       "sourceRef": "rent"
     },
     {
-      "id": "cb12c982-4ef0-403a-82b1-93d1e20936da",
+      "id": "a8b5c36e-d252-418c-8a6f-c6c09015a667",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Materials and supplies",
       "direction": "out",
       "amount": 740000,
@@ -388,10 +388,10 @@
       "sourceRef": "materials"
     },
     {
-      "id": "61368b6f-b2ce-4c8c-8ef3-b736da8c45d0",
+      "id": "d5d8f8f3-e2ff-470a-ba93-e237acd49d52",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Van leasing",
       "direction": "out",
       "amount": 178000,
@@ -410,10 +410,10 @@
       "sourceRef": "leasing"
     },
     {
-      "id": "b6b6a21e-0a3d-493a-b3c0-d947d6d0d340",
+      "id": "c4077a83-e774-43d0-9e1b-70bf30bb233f",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Bank loan repayment",
       "direction": "out",
       "amount": 240000,
@@ -432,10 +432,10 @@
       "sourceRef": "loan"
     },
     {
-      "id": "d2ba2773-c634-4a85-8e64-f0a0c2857b77",
+      "id": "8012b5ca-bfbc-48c9-9d76-07323d7158a5",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Business insurance",
       "direction": "out",
       "amount": 362000,
@@ -454,10 +454,10 @@
       "sourceRef": "insurance"
     },
     {
-      "id": "552e7b1c-7ce3-40a3-bff0-94f543aeee25",
+      "id": "830b6896-ca31-4221-9e25-d1ad9857e2e9",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Accounting and software",
       "direction": "out",
       "amount": 61000,
@@ -476,10 +476,10 @@
       "sourceRef": "accounting"
     },
     {
-      "id": "f6e70065-a096-4aed-879b-41fb24d14de3",
+      "id": "bd6b4eab-8e80-4199-b740-96fa7313f534",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "Holiday pay",
       "direction": "out",
       "amount": 890000,
@@ -498,10 +498,10 @@
       "sourceRef": "holiday"
     },
     {
-      "id": "89f0b0ee-f0b2-4865-be38-074d7bece8da",
+      "id": "ca1877ed-e882-4be1-b62c-1b2ce07dfba0",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "New van, down payment",
       "direction": "out",
       "amount": 3000000,
@@ -514,16 +514,16 @@
         "weekend": "none"
       },
       "categoryId": "loans",
-      "scenarioId": "3457e51f-1bcc-46c4-bc3e-a9e9d770cdf3",
+      "scenarioId": "534a3104-2b68-4759-bd64-ddd7f8ad19c0",
       "notes": "",
       "source": "sample",
       "sourceRef": "vandown"
     },
     {
-      "id": "062c9432-d3ec-428f-8e34-001b8faa8ce1",
+      "id": "ebefd854-15e0-4ec1-9167-592cdec150b5",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "name": "New van, loan instalment",
       "direction": "out",
       "amount": 115000,
@@ -536,7 +536,7 @@
         "weekend": "none"
       },
       "categoryId": "loans",
-      "scenarioId": "3457e51f-1bcc-46c4-bc3e-a9e9d770cdf3",
+      "scenarioId": "534a3104-2b68-4759-bd64-ddd7f8ad19c0",
       "notes": "",
       "source": "sample",
       "sourceRef": "vanloan"
@@ -544,10 +544,10 @@
   ],
   "actuals": [
     {
-      "id": "fafca8a6-98e0-4062-bc37-f035532ae3b8",
+      "id": "16483c1b-c960-4d52-bfb9-76d5a2537468",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-01",
       "name": "Workshop rent",
       "direction": "out",
@@ -558,10 +558,10 @@
       "sourceRef": "rent"
     },
     {
-      "id": "dcb10ad0-f584-4efa-bb29-c9c6ecceb1ef",
+      "id": "1c44cd53-8691-433f-aef2-38804a957c58",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-02",
       "name": "Private customers",
       "direction": "in",
@@ -572,10 +572,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "8da98de7-b6e8-4804-a739-c9da7f77993e",
+      "id": "0ff25d27-a4a5-4644-bf60-1ce923975e5b",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-05",
       "name": "Van leasing",
       "direction": "out",
@@ -586,10 +586,10 @@
       "sourceRef": "leasing"
     },
     {
-      "id": "049bbf97-4fad-4e36-b404-4cb95dbc9c7f",
+      "id": "73c2acaa-d09e-49c8-b36c-4bb096e0d9b1",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-09",
       "name": "Private customers",
       "direction": "in",
@@ -600,10 +600,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "bcb0ffae-447d-43f4-8291-65f26861c4b4",
+      "id": "8680a1ba-16d6-4fee-8ef2-933fdf4bdb1b",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-10",
       "name": "Accounting and software",
       "direction": "out",
@@ -614,10 +614,10 @@
       "sourceRef": "accounting"
     },
     {
-      "id": "37583e94-951d-4149-8c3d-a41ce5568341",
+      "id": "d7563a63-122d-4280-92d1-f3df7dda64fe",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-12",
       "name": "Withholding tax and employer contributions",
       "direction": "out",
@@ -628,10 +628,10 @@
       "sourceRef": "employer"
     },
     {
-      "id": "30cc5408-9d0b-4113-8f9e-1694c0adddb8",
+      "id": "32271f81-b627-405f-a5fe-58e94f4e0656",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-12",
       "name": "VAT",
       "direction": "out",
@@ -642,10 +642,10 @@
       "sourceRef": "vat"
     },
     {
-      "id": "73aa20ef-042b-4878-81c9-fa8a0ed7dd29",
+      "id": "8f731216-7c9a-4e6c-a07a-3dd6e9f10c2f",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-15",
       "name": "Salaries",
       "direction": "out",
@@ -656,10 +656,10 @@
       "sourceRef": "salaries"
     },
     {
-      "id": "dc21bc99-701d-44fc-b1e3-e6cc58861301",
+      "id": "6d7ec550-e03f-42ac-9bc8-30f7405833b5",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-16",
       "name": "Private customers",
       "direction": "in",
@@ -670,10 +670,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "841220ff-bae6-44c0-87e2-fd27a7cb297e",
+      "id": "611ff6a8-7e66-43bb-bc00-f32629195ba8",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-23",
       "name": "Private customers",
       "direction": "in",
@@ -684,10 +684,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "20a00c49-2d4b-4149-8bb5-45752081cb13",
+      "id": "3457730f-b76d-4098-8688-e48c4802e291",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-23",
       "name": "Prepayment of income tax",
       "direction": "out",
@@ -698,10 +698,10 @@
       "sourceRef": "prepaid"
     },
     {
-      "id": "a02d425b-b4dc-420b-a432-216c45621a00",
+      "id": "3afcd5b3-59db-4ec0-9e8c-c8fa77c2969d",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-26",
       "name": "Materials and supplies",
       "direction": "out",
@@ -712,10 +712,10 @@
       "sourceRef": "materials"
     },
     {
-      "id": "00af2821-3e51-4e28-81fe-150293b74910",
+      "id": "7c5a65e2-41fb-4d81-bf0c-9205f7040a99",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-28",
       "name": "Bank loan repayment",
       "direction": "out",
@@ -726,10 +726,10 @@
       "sourceRef": "loan"
     },
     {
-      "id": "953533ad-7653-4470-b1de-377f4e81d0e9",
+      "id": "72c261b5-de84-45ee-9402-0190065ea1b1",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-30",
       "name": "Private customers",
       "direction": "in",
@@ -740,10 +740,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "9d62dea4-7341-4cc7-ac86-ebce131aa689",
+      "id": "afd6dcf5-4b93-4a46-970c-ccbad23a3298",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-10-30",
       "name": "Housing company maintenance contracts",
       "direction": "in",
@@ -754,10 +754,10 @@
       "sourceRef": "contracts"
     },
     {
-      "id": "c5be7eac-98e2-49f5-b3b3-5ac20412e168",
+      "id": "c641181e-c631-4552-8861-6dddc76d685d",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-01",
       "name": "Workshop rent",
       "direction": "out",
@@ -768,10 +768,10 @@
       "sourceRef": "rent"
     },
     {
-      "id": "36803467-4b2b-4e40-a963-3808078517d0",
+      "id": "b86c55bb-31cb-4e0b-9ab7-35cedab43cf9",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-05",
       "name": "Van leasing",
       "direction": "out",
@@ -782,10 +782,10 @@
       "sourceRef": "leasing"
     },
     {
-      "id": "7238c167-582d-4a9b-a4f5-b59d787dfaf8",
+      "id": "e9174132-63c3-45b5-acb3-c4ae87bed2bd",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-06",
       "name": "Private customers",
       "direction": "in",
@@ -796,10 +796,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "249c163f-0a7d-4384-8fe5-d293941d0536",
+      "id": "4f408995-9874-4a59-b1ef-97a0d72a2c4c",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-10",
       "name": "Accounting and software",
       "direction": "out",
@@ -810,10 +810,10 @@
       "sourceRef": "accounting"
     },
     {
-      "id": "0f100014-0c32-480d-8d46-ac3778689ee9",
+      "id": "a6d3d01c-4ac9-4a36-8be7-873bf7ebee27",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-12",
       "name": "Withholding tax and employer contributions",
       "direction": "out",
@@ -824,10 +824,10 @@
       "sourceRef": "employer"
     },
     {
-      "id": "8c1f79a4-8180-4dbd-ac14-11ffa09bb983",
+      "id": "4bb6d567-efaa-4e08-be75-3d9780ddd2af",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-12",
       "name": "VAT",
       "direction": "out",
@@ -838,10 +838,10 @@
       "sourceRef": "vat"
     },
     {
-      "id": "5b3cf9a8-cb8c-4f08-987b-6d696a960b49",
+      "id": "9767aead-50d1-4b9f-84a8-8ec79e98e390",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-13",
       "name": "Private customers",
       "direction": "in",
@@ -852,10 +852,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "fabcc452-71d3-47c8-aaf5-6549f01f13be",
+      "id": "2bac7466-15de-4a4e-b883-a3377cb10027",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-13",
       "name": "Salaries",
       "direction": "out",
@@ -866,10 +866,10 @@
       "sourceRef": "salaries"
     },
     {
-      "id": "579bc34f-8e7e-4f51-8d5a-249c22999741",
+      "id": "cec31ddb-a952-4f7f-8fc4-665041e5f5f4",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-18",
       "name": "Van repair",
       "direction": "out",
@@ -880,10 +880,10 @@
       "sourceRef": "repair"
     },
     {
-      "id": "d4f42799-35e6-4d16-9c9f-247793ec3c33",
+      "id": "badfa6b8-cdec-4352-a595-8897d54e8ab8",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-20",
       "name": "Private customers",
       "direction": "in",
@@ -894,10 +894,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "c13e1a21-f95a-438e-bf9b-3a264923e1de",
+      "id": "b3628232-25e0-49bd-8056-cc07d416510e",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-23",
       "name": "Prepayment of income tax",
       "direction": "out",
@@ -908,10 +908,10 @@
       "sourceRef": "prepaid"
     },
     {
-      "id": "1a4f6fc9-7eb2-412f-a535-97724573aeb7",
+      "id": "1815ec89-4fb1-4374-8489-80f1574c0efa",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-25",
       "name": "Materials and supplies",
       "direction": "out",
@@ -922,10 +922,10 @@
       "sourceRef": "materials"
     },
     {
-      "id": "dc45ad02-6d75-4ff9-adf4-36ea41ca4393",
+      "id": "a9bc8612-af27-4ab5-babe-4ffd1ebc42da",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-27",
       "name": "Private customers",
       "direction": "in",
@@ -936,10 +936,10 @@
       "sourceRef": "private"
     },
     {
-      "id": "3d8fb267-6a50-4abb-9311-e93ad2aaa374",
+      "id": "2e5365ac-3c4b-4bbf-ba71-5e0b177b138a",
       "version": 1,
-      "createdAt": "2026-12-09T15:43:50.270Z",
-      "updatedAt": "2026-12-09T15:43:50.270Z",
+      "createdAt": "2026-12-26T14:13:43.260Z",
+      "updatedAt": "2026-12-26T14:13:43.260Z",
       "date": "2026-11-30",
       "name": "Housing company maintenance contracts",
       "direction": "in",
@@ -949,5 +949,6 @@
       "source": "sample",
       "sourceRef": "contracts"
     }
-  ]
+  ],
+  "links": []
 }
