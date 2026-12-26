@@ -18,15 +18,9 @@ print a **report** or save it as PDF. Plans move in and out as **CSV** and **JSO
 from **Quotation Calculator** and fixed expenses from **Expense Calculator** can be imported. The interface is in
 **Finnish and English**, in light and dark.
 
-The application runs in one of two modes:
-
-- **Local mode** (the default): there is **no server, no account and no external service**. The application is a
-  static web page, your data is stored only in your own browser (IndexedDB), and after the first visit it also works
-  **offline**.
-- **Server mode** (optional, switched on by configuration): people sign in with single sign-on (OpenID Connect, for
-  example Keycloak in [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)), and the plan is stored
-  on your server and shared by everyone in the organisation, with viewer, editor and administrator roles. See
-  [Server mode](#server-mode).
+It works on its own, without a server, an account or any other application: the plan stays in your own browser, and
+after the first visit the page works **offline** too. An organisation can also share one plan on its own server with
+single sign-on. See [Operating Modes and Deployment Options](#operating-modes-and-deployment-options).
 
 **Cashflow Planner or Expense Calculator?** [Expense Calculator](https://github.com/JSP-IT/expense-calculator)
 works out what running the business costs, and how much you must sell to break even. Cashflow Planner plans **when**
@@ -41,6 +35,8 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 - [Screenshots](#screenshots)
 - [Quick start](#quick-start)
 - [Using the application](#using-the-application)
+- [Operating Modes and Deployment Options](#operating-modes-and-deployment-options)
+- [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [Calculations and rounding](#calculations-and-rounding)
 - [CSV import and export](#csv-import-and-export)
 - [Quotation Calculator and Expense Calculator](#quotation-calculator-and-expense-calculator)
@@ -176,6 +172,114 @@ The first time you open the application, choose **Load the example company** to 
 first and last period) to read the figures of each period; Escape hides them. **Show as table** gives the same
 figures as a table.
 
+## Operating Modes and Deployment Options
+
+Cashflow Planner works alone: it needs no other JSP-IT application and no settings. The default is **local mode**,
+where the plan stays in your own browser; the server that serves the page only gives out files.
+
+| Mode | Support | In this app |
+|---|---|---|
+| Standalone | Supported | The default. Forecasts, scenarios, actual payments and the report work without the suite or any other application. |
+| Server | Supported | Optional. `OIDC_ISSUER` turns it on: one shared plan on your server, with single sign-on and roles. See [Server mode](#server-mode). |
+| Local | Supported | The default. The plan is in the browser of one device, and the page connects only to the address it came from. |
+| Offline | Supported | In local mode after the first visit: the browser keeps a copy of the app, so it also opens without a network. Needs HTTPS or `localhost`. Server mode does not work offline. |
+| Isolated | Partially supported **from version 0.6.0** | Local mode makes no outbound connections, and `ISOLATED_MODE=true` makes sure that a container stays that way. The shared server mode needs single sign-on, so it cannot be isolated. |
+| Headless | Not supported | The plan is made on the screen, and the results already come out as CSV, JSON and a printed report, so a command-line tool would save no step. |
+| Suite-integrated | Supported | Optional, in server mode as a part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
+
+| | Local mode | Server mode |
+|---|---|---|
+| Needs a server | Any static web server, or the container | The container and an OpenID Connect provider |
+| Internet | Not needed | Not needed when the provider is in your own network |
+| Local network | For the first visit and new versions | Yes, all the time |
+| Sign-in | None | Single sign-on only |
+| Where the data is | The browser's IndexedDB on this device | SQLite in the `/data` volume of your server |
+| Data this app owns | Planned and actual payments, scenarios, categories, balances and plan settings | The same as one shared plan, and the choices made about other apps' payments |
+| Synchronization | None: every browser has its own plan | None between devices or apps; everyone works on the same plan, and a change based on an old version is refused |
+| Backup and restore | [A JSON file](#backups-storage-and-offline-use) that you save yourself | [The same file, or the database](#backups-and-import-in-server-mode) |
+
+### When something is not available
+
+| Not available | What happens |
+|---|---|
+| Internet | Nothing changes, as long as your own web server and, in server mode, the sign-in provider can be reached. |
+| The network or the web server, local mode | After the first visit everything works, also after closing and reopening the page. New versions come when the server can be reached again. |
+| The app's server, server mode | A change that could not be saved stays in the open page and is sent again every few seconds. A page opened then says that the server cannot be reached; it never shows an empty local plan instead. |
+| The sign-in provider, server mode | Nobody new can sign in. Those who are signed in go on until their session ends, but the other apps' payments are not refreshed when the access token has expired. |
+| Quotation Calculator or Contract Reminder | The payments that it gave last stay in the forecast, marked as last known with their time. |
+| The suite's dashboard | The notification bell and the administrators' messages are missing. Everything else works. |
+
+### Examples
+
+**One person, also on the train.** Start the container and open http://localhost:8080, or open the page once from your
+company's HTTPS address. After that it opens without a network. No settings, no account:
+
+```bash
+docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.5
+```
+
+**A company that wants to be sure that the app connects nowhere** (from version 0.6.0). Everyone has a plan of their own
+in their own browser, and the server refuses to start if somebody later adds single sign-on to it:
+
+```bash
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp -e ISOLATED_MODE=true ghcr.io/jsp-it/cashflow-planner:0.6
+```
+
+**The owner and the accountant with one common plan,** which also shows the money expected from quotations and contracts.
+Use the suite, which sets everything, or run the app with your own sign-in provider: see [Running it](#running-it).
+
+**Limitations:** local mode does not move the plan between browsers or devices by itself; use a backup file. Server mode
+has one plan per server and no passwords of its own. `ISOLATED_MODE=true` together with `OIDC_ISSUER` stops the start
+with an explanation, because sign-in needs a connection to the provider. It limits only the app's own server: use the
+firewall or an internal container network to limit everything else on the machine. How the modes work in the whole suite:
+[Operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
+
+## Integrations with other JSP-IT applications
+
+Every integration is optional. Files work in both modes; the direct connections need server mode.
+
+| Application | Integration | Data exchanged | Requirements |
+|---|---|---|---|
+| [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator) | [Expected income in the forecast](#expected-payments-from-other-apps) | **In:** the expected payments of sent and accepted quotations: title, status, dates, amounts and a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Quotation Calculator |
+| Quotation Calculator | [Export file](#quotation-calculator-and-expense-calculator) (JSON) | **In:** accepted and, if you want, sent quotations as expected income | None; works also in local mode |
+| [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Recurring payments in the forecast](#expected-payments-from-other-apps) | **In:** the payments of contracts, as income or costs, with a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Contract Reminder |
+| [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | [CSV file](#importing-from-expense-calculator) | **In:** fixed expenses as recurring payments. **Out:** recurring payments as fixed expenses | None; works also in local mode |
+| [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Payments and balance warnings by day | **Out:** payments due, expected income and warnings | Server mode; `SUITE_AGENDA_URLS` in those apps, nothing here |
+| [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#jsp-it-business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
+| JSP-IT Business Suite dashboard | [Notification bell and administrators' messages](#notifications-and-messages-in-the-suite) | **In:** the person's number of unread notifications and the messages. **Out:** that a message was dismissed | `SUITE_URL` |
+| JSP-IT Business Suite dashboard | [Example data](#example-data), and [moving to another installation](#moving-to-another-suite-installation) | **Out:** the whole plan, when an administrator exports it. **In:** the same plan, or the example data | The `admin` role |
+
+- **Quotation Calculator:** a renovation company has sent a quotation of €18,000. It appears in the forecast; when the
+  owner gives it a win probability of 60 %, the forecast counts €10,800. When the customer accepts, the whole sum is
+  counted without typing anything.
+- **Contract Reminder:** the office lease and the monthly fee of a maintenance contract come to the forecast from the
+  contracts, so they are not entered twice.
+- **Expense Calculator:** work out the fixed costs there, export them as CSV, and import the file under **Plan → From
+  Expense Calculator**. When the rent rises, a new file updates the same payment.
+- **Business Calendar:** the tax payment of the 12th is on the same calendar as the other deadlines.
+
+**Configuration.** The suite sets everything. Outside it, set `OIDC_ISSUER`, `PUBLIC_URL` and the client secret, and
+then only the addresses you want to use: see [Settings](#settings).
+
+**Sign-in and roles.** The planner's server asks the other apps with the signed-in person's own access token, so everyone
+sees only what they may see there, and needs a role in both apps. There are no shared passwords or service accounts
+between the apps. Editors and administrators choose which of the other apps' payments count; the roles are in
+[Signing in and roles](#signing-in-and-roles). Files need no sign-in to the other app.
+
+**Who owns the data.** Cashflow Planner owns the plan. Quotations belong to Quotation Calculator and contracts to Contract
+Reminder: their payments are shown as read-only lines and changed in their own app. What you import from a file becomes a
+payment of the plan, and nothing is sent back.
+
+**When the other side is away.** The payments known last stay in the forecast; see
+[When something is not available](#when-something-is-not-available). With `ISOLATED_MODE=true` the app runs in local mode,
+so there are no direct connections, but the files work.
+
+**Limitations:** the same money can be counted twice if you both import a quotation from a file and show it directly:
+use one way, or leave one out. The other apps' payments are asked for at most 731 days. There is no connection to banks;
+a bank statement is imported as a CSV file. The file formats are in [docs/integrations.md](docs/integrations.md), and how
+the suite's apps are connected in
+[App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
+
 ## Calculations and rounding
 
 The full rules, with examples, are in [docs/calculations.md](docs/calculations.md). In short:
@@ -209,8 +313,8 @@ The formats, with every column name in English and Finnish, are in [docs/csv-for
 
 ## Quotation Calculator and Expense Calculator
 
-Cashflow Planner works on its own. It also reads and writes the files of two other JSP-IT applications; the contracts
-are in [docs/integrations.md](docs/integrations.md).
+Cashflow Planner reads and writes the files of two other JSP-IT applications; the contracts are in
+[docs/integrations.md](docs/integrations.md).
 
 - **From [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator):** its export document (JSON). Accepted
   quotations become expected income on the day of acceptance plus the payment term; sent quotations can be included
@@ -299,12 +403,12 @@ The company, people, customers and figures are invented.
 
 ## Server mode
 
-In server mode the same application works like the other server apps of
+In server mode the application works like the other server apps of
 [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite): people sign in with the organisation's single
 sign-on, and the plan (the plan settings, categories, scenarios, planned and actual payments) is stored on the server
 in SQLite and shared by everyone who may use the app. There is one plan per installation; scenarios are the way to
-keep alternatives side by side. The container image does both: without `OIDC_ISSUER` it runs in local mode exactly as
-before, with `OIDC_ISSUER` it runs in server mode.
+keep alternatives side by side. The container image does both: without `OIDC_ISSUER` it runs in local mode,
+with `OIDC_ISSUER` it runs in server mode.
 
 The web page asks the server `GET /api/config` when it starts (relative to the page). A server in server mode answers
 `{"mode":"server"}`; anything else means local mode. The build has a file `api/config` of its own that says
@@ -375,6 +479,7 @@ All settings are environment variables. None is needed in local mode.
 | Variable | Default | Description |
 |---|---|---|
 | `OIDC_ISSUER` | – | The single sign-on provider, for example `https://auth.example.com/realms/example`. Switches server mode on. |
+| `ISOLATED_MODE` | `false` | **From version 0.6.0.** `true` makes sure that the server makes no outbound connections: it serves local mode, and with `OIDC_ISSUER` it refuses to start and tells why. Any other value than `true` or `false` stops the start too. |
 | `PUBLIC_URL` | – | The app's public address, for example `https://cashflow.example.com`. Required in server mode: the sign-in redirect addresses and the links of the suite summary, feed and agenda are built from it. |
 | `OIDC_CLIENT_ID` | `cashflow-planner` | The app's client id at the provider. |
 | `OIDC_CLIENT_SECRET` | – | The client secret. Required in server mode, or `OIDC_CLIENT_SECRET_FILE`, a file that holds it. |
@@ -698,8 +803,9 @@ cashflow.example.com {
 }
 ```
 
-**GitHub Pages or any static host:** publish the contents of `dist/`. Static hosts that cannot set headers still
-work, without the extra protection of the Content-Security-Policy header.
+**GitHub Pages or any static host:** publish the contents of `dist/`. Static hosts that cannot set headers work too:
+from version 0.6.0 `index.html` carries the same Content-Security-Policy itself. Only `frame-ancestors`, which stops other
+sites from showing the app in a frame, needs the header.
 
 **On one computer:** run `npx vite preview` after `npm run build`, or any local static file server. Opening
 `index.html` directly from the file system does not work, because browsers do not load JavaScript modules from
@@ -730,8 +836,8 @@ replaces it, and the suite import is all or nothing, so both can be repeated saf
 
 The automated accessibility check is not an audit. In server mode Cashflow Planner is tested together with JSP-IT
 Business Suite by the suite's end-to-end check (sign-in through the suite's Keycloak, the dashboard's summary, example
-data, export and import). It exchanges files with Quotation Calculator and Expense Calculator by their documented
-formats.
+data, export and import). What it exchanges with the other
+applications is in [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications).
 
 ## Development
 
@@ -744,7 +850,7 @@ npm run lint         # ESLint
 npm run typecheck    # TypeScript
 npm test             # Vitest: money, dates, recurrence, forecast, scenarios, actuals, CSV, integrations, storage, backups, UI and server tests
 npm run build        # static site in dist/ and the server in server/dist/
-npm run test:e2e     # Playwright: keyboard use, offline, backups, imports, printing, server mode and axe accessibility checks
+npm run test:e2e     # Playwright: keyboard use, offline, local mode without outside connections, backups, imports, printing, server mode and axe accessibility checks
 npm run licenses     # licence check of production dependencies
 ```
 
@@ -790,15 +896,15 @@ payments**. Check important decisions with your accountant.
 ## Security
 
 - **Local mode:** nothing leaves the device; the page makes no network requests apart from loading its own files
-  and asking `/api/config` once at start.
+  and asking `api/config` once at start. A browser test goes through the app and checks every request.
 - **Server mode:** single sign-on uses the authorization code flow with PKCE, `state` and `nonce`, and ID tokens are
   checked for their signature, issuer, audience, expiry and nonce. Sessions use a random 256-bit token in an
   `HttpOnly`, `SameSite=Strict` cookie (`Secure` by default in the image); only its SHA-256 hash is stored, and
   sessions expire after inactivity and after a maximum age. Every change needs the `X-Requested-With` header on top
   of the cookie, every role is checked on the server, and every record is validated with the backup validation. The
   database file is created with `0600` permissions. API responses are `no-store`.
-- Both modes send a strict Content-Security-Policy without inline scripts or styles, `X-Frame-Options: DENY`,
-  `nosniff` and `Referrer-Policy: no-referrer`.
+- Both modes have a strict Content-Security-Policy without inline scripts or styles, in the headers and in
+  `index.html`, and the server sends `X-Frame-Options: DENY`, `nosniff` and `Referrer-Policy: no-referrer`.
 
 See [SECURITY.md](SECURITY.md) for how to report vulnerabilities and how the application handles your data.
 

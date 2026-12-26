@@ -37,12 +37,16 @@ Connect provider and need no network. CI runs the same steps, plus a dependency 
 that the build has no inline scripts or styles and that the offline copy lists every file, and Docker smoke tests of
 local and server mode.
 
+The lasting rules of the application, for people and AI agents alike, are in
+[.github/copilot-instructions.md](.github/copilot-instructions.md); [AGENTS.md](AGENTS.md) points there.
+
 ## Guidelines
 
 - **Small, focused pull requests** with a clear description of the change and why it is needed.
 - **Tests:** add or update tests with every behaviour change. Forecast, recurrence, rounding, CSV, integration and
   backup changes need unit tests in `test/`; user interface changes need a test in `test/app.test.tsx` when they
-  change a workflow, and `e2e/` covers what only a real browser can show (offline use, printing, accessibility).
+  change a workflow, and `e2e/` covers what only a real browser can show (offline use, printing, accessibility, and
+  that local mode connects nowhere).
 - **Money:** amounts are integers in cents. Never use floating-point arithmetic for money; use the functions in
   `src/domain/money.ts`. Any new rounding must be documented in [docs/calculations.md](docs/calculations.md).
 - **Forecast logic** stays in `src/forecast` as pure functions: no React, no storage, no clock. ESLint keeps React and the storage out of it.
@@ -52,7 +56,8 @@ local and server mode.
   be reflected in [docs/csv-format.md](docs/csv-format.md) or [docs/integrations.md](docs/integrations.md) and noted
   in the changelog.
 - **Security:** never insert raw HTML (ESLint refuses `dangerouslySetInnerHTML` and `innerHTML`), never add inline
-  scripts or styles (the Content-Security-Policy refuses them), and do not add network requests: the application
+  scripts or styles (the Content-Security-Policy refuses them), change the policy in every place where it is written (a
+  test compares them), and do not add network requests: the application
   must work without any server or external service.
 - **Translations:** every text is in `src/i18n/en.ts` and `src/i18n/fi.ts`; TypeScript checks that both have the
   same keys.
