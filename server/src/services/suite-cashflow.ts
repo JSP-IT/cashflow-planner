@@ -1,4 +1,4 @@
-// Expected payments from the other JSP-IT Business Suite apps for the forecast (SUITE_CASHFLOW_URLS): this server asks
+// Expected payments from the other Business Suite apps for the forecast (SUITE_CASHFLOW_URLS): this server asks
 // their cashflow endpoints (GET /api/suite/cashflow, integration contract version 1) with the signed-in person's own
 // access token, so each app gives only what the person may see there: sent and accepted quotations of Quotation
 // Calculator (suite issue #36), the recurring payments of contracts in Contract Reminder (#37), and the like.
@@ -281,7 +281,7 @@ export class SuiteCashflow {
     if (res.state === 'ok') {
       const parsed = readCashflow(res.body, range, (app, url) => itemLink(url, appOrigins(base, app, this.publicUrl)));
       if (!parsed) {
-        log?.warn({ url: base }, 'JSP-IT Business Suite app sent a cashflow answer of the wrong shape');
+        log?.warn({ url: base }, 'Business Suite app sent a cashflow answer of the wrong shape');
         this.remember(id, { at: at.getTime(), state: 'unavailable', app: before, key });
         return;
       }

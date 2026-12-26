@@ -1,4 +1,4 @@
-// Expected payments from other JSP-IT Business Suite apps (SUITE_CASHFLOW_URLS, suite issues #36 and #37): this app's
+// Expected payments from other Business Suite apps (SUITE_CASHFLOW_URLS, suite issues #36 and #37): this app's
 // server asks the cashflow endpoints of fake Quotation Calculator and Contract Reminder apps (local HTTP servers that
 // follow the contract) with the person's own token. No network access.
 import { createServer, type IncomingMessage, type Server } from 'node:http';

@@ -108,7 +108,7 @@ planned payments. At most 20,000.
 
 ### `links[]` (choices for the records of other apps)
 
-Since 0.5.0. In server mode the forecast can show the expected payments of other JSP-IT Business Suite apps (see
+Since 0.5.0. In server mode the forecast can show the expected payments of other Business Suite apps (see
 [integrations.md](integrations.md#expected-payments-from-other-suite-apps-server-mode)). The payments themselves are
 not part of the plan; only what the people of the plan chose for a record is:
 

@@ -1,4 +1,4 @@
-// Expected payments from other JSP-IT Business Suite apps (server mode): the section of the Plan page where the
+// Expected payments from other Business Suite apps (server mode): the section of the Plan page where the
 // person sees them by app and record, leaves records out and sets the win probability of sent quotations, and the
 // name of such a line in the forecast's lists, linked back to the record in its app.
 import { useId, useMemo, useState, type ReactNode } from 'react';

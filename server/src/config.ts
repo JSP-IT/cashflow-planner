@@ -23,7 +23,7 @@ export interface Config {
   publicUrl: string | null;
   /** Single sign-on (OpenID Connect); null when OIDC_ISSUER is not set, which means local mode. */
   oidc: OidcConfig | null;
-  /** Address of the JSP-IT Business Suite dashboard, linked from the app; null hides the link. */
+  /** Address of the Business Suite dashboard, linked from the app; null hides the link. */
   suiteUrl: string | null;
   /**
    * Address of the dashboard for calls from this server (the suite bar: notification count and messages):
@@ -31,7 +31,7 @@ export interface Config {
    */
   suiteInternalUrl: string | null;
   /**
-   * Internal base URLs (without a trailing slash) of the JSP-IT Business Suite apps whose expected payments the
+   * Internal base URLs (without a trailing slash) of the Business Suite apps whose expected payments the
    * forecast shows (`SUITE_CASHFLOW_URLS`, the cashflow endpoint). Empty when not set or without single sign-on: the
    * feature is then hidden.
    */
@@ -134,7 +134,7 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
   }
 }
 
-/** Single sign-on settings of the JSP-IT Business Suite integration contract (version 1). */
+/** Single sign-on settings of the Business Suite integration contract (version 1). */
 function loadSso(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteCashflowUrls'> {
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);

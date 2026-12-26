@@ -3,7 +3,7 @@
 Cashflow Planner works on its own. It can also take data from two other JSP-IT applications, and give data back to
 one of them, through **files that the user moves**: there is no network connection between the applications, no
 shared database and no account. This page is the contract: what each file must contain, what Cashflow Planner does
-with it, and what it leaves out. In server mode within JSP-IT Business Suite, the forecast can also show the expected
+with it, and what it leaves out. In server mode within Business Suite, the forecast can also show the expected
 payments of other suite apps directly, over the suite's cashflow endpoint; see
 [Expected payments from other suite apps](#expected-payments-from-other-suite-apps-server-mode).
 
@@ -179,7 +179,7 @@ paid in another month, marketing back on, a new cleaning contract, and accountin
 - **Planned and actual payments** as CSV: see [csv-format.md](csv-format.md).
 - **Everything** as a JSON backup: see [backup-format.md](backup-format.md).
 
-## JSP-IT Business Suite (server mode)
+## Business Suite (server mode)
 
 In server mode Cashflow Planner also answers the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md) version 1 over
@@ -188,7 +188,7 @@ payments and income of the next 7 days), the "Today" feed and the agenda of the 
 income expected, actual payments and balance warnings), the notifications of the suite's bell (the forecast cash
 falling below the minimum balance or zero, for editors and administrators), example data, and the export and import
 that move the plan to another installation. The endpoints and their answers are in the README under
-[Server mode](../README.md#jsp-it-business-suite-dashboard).
+[Server mode](../README.md#business-suite-dashboard).
 
 With `SUITE_URL` its server asks the suite's dashboard, with the person's own access token, for the suite bar in the
 header (the number of unread notifications and the administrators' messages; see

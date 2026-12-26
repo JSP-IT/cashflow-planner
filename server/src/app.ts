@@ -1,5 +1,5 @@
 // The server: the built web client with the security headers of the static site's nginx.conf, and in server mode the
-// API, single sign-on and the JSP-IT Business Suite endpoints.
+// API, single sign-on and the Business Suite endpoints.
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -28,7 +28,7 @@ export interface AppDeps {
   /** Injected clock, so tests can control "today". */
   now?: () => Date;
   logger?: boolean | object;
-  /** The fetch of the calls to the JSP-IT Business Suite dashboard; tests give a fake. */
+  /** The fetch of the calls to the Business Suite dashboard; tests give a fake. */
   fetch?: typeof fetch;
 }
 

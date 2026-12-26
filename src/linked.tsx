@@ -1,4 +1,4 @@
-// Expected payments from other JSP-IT Business Suite apps in the forecast (server mode with SUITE_CASHFLOW_URLS). The
+// Expected payments from other Business Suite apps in the forecast (server mode with SUITE_CASHFLOW_URLS). The
 // page asks this app's own server (/api/linked-payments), which asks the other apps with the person's own access
 // token; the token never reaches the browser. The server keeps the answers for five minutes per person, so the page
 // asks whenever the plan is opened or shown again, and the person can refresh on demand.

@@ -1,4 +1,4 @@
-// Single sign-on through an OpenID Connect provider, such as the Keycloak of JSP-IT Business Suite: the authorization
+// Single sign-on through an OpenID Connect provider, such as the Keycloak of Business Suite: the authorization
 // code flow with PKCE, state and nonce (openid-client), and checking the provider's access tokens for the suite's
 // summary endpoint (jose). See the suite's integration contract, version 1.
 import { randomBytes } from 'node:crypto';
@@ -26,7 +26,7 @@ export class LogoutTokenError extends Error {}
 const LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 
 /**
- * The person's own tokens from the provider, kept with their session (encrypted) for the server's calls to the JSP-IT
+ * The person's own tokens from the provider, kept with their session (encrypted) for the server's calls to the 
  * Business Suite dashboard. Never sent to the browser and never logged.
  */
 export interface ProviderTokens {

@@ -1,4 +1,4 @@
-// What this app shows on the JSP-IT Business Suite dashboard (integration contract version 1), from the base plan's
+// What this app shows on the Business Suite dashboard (integration contract version 1), from the base plan's
 // forecast: a few numbers (summary), the payments and income of a day and the day's changes of the plan (the "Today"
 // feed), and the payments of a range of days with the dates the balance falls below the minimum or below zero (the
 // agenda). Every role may open the whole plan, so all of them show the same for everyone.

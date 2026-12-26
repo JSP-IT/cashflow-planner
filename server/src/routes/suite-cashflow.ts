@@ -1,4 +1,4 @@
-// The other JSP-IT Business Suite apps' expected payments for the forecast (SUITE_CASHFLOW_URLS). The web client asks
+// The other Business Suite apps' expected payments for the forecast (SUITE_CASHFLOW_URLS). The web client asks
 // this route with the session cookie like every other route; this server asks the other apps with the person's own
 // access token, which never reaches the browser.
 import type { FastifyInstance } from 'fastify';
