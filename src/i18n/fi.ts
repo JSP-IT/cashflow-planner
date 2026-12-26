@@ -13,6 +13,7 @@ export const fi: Record<MessageKey, string> = {
     'Tämä selain ei salli sovelluksen tallentaa tietoja (IndexedDB). Yksityinen selaus tai tiukat tietosuoja-asetukset voivat estää sen. Kokeile tavallista ikkunaa tai toista selainta.',
 
   'nav.main': 'Päävalikko',
+  'nav.menu': 'Valikko',
   'nav.overview': 'Yleiskuva',
   'nav.plan': 'Suunnitelma',
   'nav.forecast': 'Ennuste',
@@ -31,8 +32,8 @@ export const fi: Record<MessageKey, string> = {
   'startup.serverFailedText': 'Suunnitelma on organisaatiosi palvelimella, joka ei juuri nyt vastaa. Tarkista verkkoyhteys ja yritä uudelleen.',
   'startup.retry': 'Yritä uudelleen',
 
-  'nav.suite': 'Suite',
-  'nav.suiteLabel': 'Takaisin JSP-IT Business Suite -etusivulle',
+  'nav.suite': 'JSP-IT Business Suite',
+  'nav.suiteShort': 'Suite',
   'suiteBar.notifications': 'Ilmoitukset',
   'suiteBar.info': 'Tiedote',
   'suiteBar.warning': 'Varoitus',

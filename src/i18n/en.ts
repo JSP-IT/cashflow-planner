@@ -11,6 +11,7 @@ export const en = {
     'This browser does not allow the application to store data (IndexedDB). Private browsing or strict privacy settings can prevent it. Try a normal window or another browser.',
 
   'nav.main': 'Main',
+  'nav.menu': 'Menu',
   'nav.overview': 'Overview',
   'nav.plan': 'Plan',
   'nav.forecast': 'Forecast',
@@ -29,8 +30,8 @@ export const en = {
   'startup.serverFailedText': 'The plan is kept on your organisation’s server, which does not answer right now. Check the network connection and try again.',
   'startup.retry': 'Try again',
 
-  'nav.suite': 'Suite',
-  'nav.suiteLabel': 'Back to JSP-IT Business Suite',
+  'nav.suite': 'JSP-IT Business Suite',
+  'nav.suiteShort': 'Suite',
   'suiteBar.notifications': 'Notifications',
   'suiteBar.info': 'Notice',
   'suiteBar.warning': 'Warning',

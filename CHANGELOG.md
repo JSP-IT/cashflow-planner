@@ -14,11 +14,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The header fits at every width. In server mode the menu went under the link to the suite and the sign-out button on
+  laptops, and scrolled sideways on phones. The menu is now on a row of its own when there is no room beside it, and
+  behind a menu button on small screens.
 - A shortage of cash that is already over is no longer listed as waiting in the dashboard's Today in JSP-IT Business Suite,
   and it no longer hides the next shortage ahead. Today now tells of the same shortage as the bell.
 
 ### Changed
 
+- The link back to JSP-IT Business Suite is now always the first item of the header, as in the suite's other apps, and has
+  a shorter text on narrow screens.
 - The dashboard's Today can show only your own changes of the plan (**Only my tasks**). Payments and balances belong to the
   shared plan, so they are not in that choice.
 - The page itself now carries the Content-Security-Policy, which lets it connect only to the address it came from. The

@@ -591,8 +591,8 @@ plan and the cash is still short. The person who made that change is not told: t
 deletion leaves no time behind in the database, so a shortage that only a deletion causes keeps the time of the
 change before it.
 
-**The suite bar.** With `SUITE_URL` in server mode, the header shows a bell next to the link back to the dashboard,
-with the person's number of unread notifications from the whole suite, and the suite administrators' messages appear
+**The suite bar.** With `SUITE_URL` in server mode, the header starts with a link back to the dashboard and shows
+a bell with the person's number of unread notifications from the whole suite, and the suite administrators' messages appear
 as notices under the header, with "Read more" when they have a link and "Dismiss". The page asks its own server
 (`GET /api/suite-bar`, the session cookie), and the server asks the dashboard's `GET /api/suite-bar` with the person's
 own access token, at `SUITE_INTERNAL_URL` (or `SUITE_URL`), waiting at most 3 seconds and keeping the answer for a

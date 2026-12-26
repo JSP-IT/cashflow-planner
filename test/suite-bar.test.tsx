@@ -89,7 +89,7 @@ describe('suite bar', () => {
     expect(within(bell).getByText('3')).toHaveAttribute('aria-hidden', 'true');
     expect(bell.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     // The link back to the dashboard stays.
-    expect(screen.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toHaveAttribute('href', SUITE_URL);
+    expect(screen.getByRole('link', { name: 'JSP-IT Business Suite' })).toHaveAttribute('href', `${SUITE_URL}/`);
     // The severity in words, the text as plain text and "Read more".
     expect(screen.getByText('Warning:')).toBeInTheDocument();
     expect(screen.getByText('Service break on Saturday from 8 to 10.', { exact: false })).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('suite bar', () => {
       const view = await start();
       await waitFor(() => expect(barCalls()).toHaveLength(1));
       await act(async () => undefined);
-      expect(screen.getByRole('link', { name: 'Back to JSP-IT Business Suite' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'JSP-IT Business Suite' })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /^Notifications/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
       // The page itself works, and a 401 of the bar does not end the session.

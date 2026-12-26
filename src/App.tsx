@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -13,6 +13,7 @@ import {
   ListChecks,
   LoaderCircle,
   LogOut,
+  Menu,
   ReceiptText,
   Settings as SettingsIcon,
 } from 'lucide-react';
@@ -72,6 +73,20 @@ function SaveStatus() {
 }
 
 /** Server mode: the signed-in person, a link back to the suite (with the suite's bell) and signing out. */
+/** The way back to the suite: first in the header at every width, with a shorter text where there is little room. */
+function SuiteLink() {
+  const { t } = useI18n();
+  const { suiteUrl } = useAccess();
+  if (!suiteUrl) return null;
+  return (
+    <a className="suite-link" href={suiteUrl.endsWith('/') ? suiteUrl : `${suiteUrl}/`} aria-label={t('nav.suite')}>
+      <ArrowLeft size={16} aria-hidden />
+      <span className="suite-long">{t('nav.suite')}</span>
+      <span className="suite-short">{t('nav.suiteShort')}</span>
+    </a>
+  );
+}
+
 function UserTools({ bar }: { bar: SuiteBarState | null }) {
   const { t } = useI18n();
   const { user, suiteUrl } = useAccess();
@@ -85,11 +100,6 @@ function UserTools({ bar }: { bar: SuiteBarState | null }) {
   };
   return (
     <div className="user-tools">
-      {suiteUrl && (
-        <a className="suite-link" href={suiteUrl} aria-label={t('nav.suiteLabel')} title={t('nav.suiteLabel')}>
-          <ArrowLeft size={16} aria-hidden /> <span className="label">{t('nav.suite')}</span>
-        </a>
-      )}
       {suiteUrl && bar && <SuiteBell bar={bar} />}
       <span className="user-name" title={user.email}>
         {t('auth.user', { name: user.name, role: t(`auth.role.${user.role}`) })}
@@ -140,15 +150,27 @@ function Header({ page, bar }: { page: Page; bar: SuiteBarState | null }) {
   const { t, language } = useI18n();
   const store = useStore();
   const { mode } = useAccess();
+  // The menu button shows only on narrow screens; on others the links are always there.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !menuOpen) return;
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  };
   return (
-    <header className={mode === 'server' ? 'app-header app-header-server' : 'app-header'}>
+    <header className={mode === 'server' ? 'app-header app-header-server' : 'app-header'} onKeyDown={onKeyDown}>
+      <button ref={menuButton} type="button" className="icon-button menu-button" aria-expanded={menuOpen} aria-controls="main-nav" aria-label={t('nav.menu')} title={t('nav.menu')} onClick={() => setMenuOpen(!menuOpen)}>
+        <Menu size={20} aria-hidden />
+      </button>
+      <SuiteLink />
       <a className="brand" href={href('overview')}>
         <span className="brand-mark" aria-hidden>
           <ArrowLeftRight size={18} />
         </span>
         <span>{t('app.name')}</span>
       </a>
-      <nav className="main-nav" aria-label={t('nav.main')}>
+      <nav id="main-nav" className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label={t('nav.main')} onClick={() => setMenuOpen(false)}>
         {LINKS.map(({ page: p, icon: Icon }) => (
           <a key={p} href={href(p)} aria-current={page === p ? 'page' : undefined}>
             <Icon size={16} aria-hidden /> <span>{t(`nav.${p}`)}</span>

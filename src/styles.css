@@ -217,6 +217,7 @@ main:focus {
 
 .brand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.6rem;
   font-weight: 700;
@@ -238,9 +239,7 @@ main:focus {
 .main-nav {
   display: flex;
   gap: 0.15rem;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
+  flex: 1 0 auto;
 }
 
 .main-nav a {
@@ -269,6 +268,7 @@ main:focus {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
 }
 
 .save-status {
@@ -1583,12 +1583,28 @@ label.checkbox {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  min-height: 34px;
+  flex: none;
   font-size: 0.85rem;
   font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
   white-space: nowrap;
 }
 
-/* The suite bar of JSP-IT Business Suite: the bell next to the link back to the dashboard, and the administrators'
+.suite-link:hover,
+.suite-link:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Shown on narrow screens only, see "The header, from wide to narrow". */
+.menu-button,
+.suite-short {
+  display: none;
+}
+
+/* The suite bar of JSP-IT Business Suite: the bell, and the administrators'
    messages under the header, styled like the app's own notices. */
 
 .suite-bell {
@@ -1597,6 +1613,8 @@ label.checkbox {
   place-items: center;
   width: 34px;
   height: 34px;
+  /* Room for the count beside the bell, so that it never covers the next item. */
+  margin-right: 0.4rem;
   flex: none;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -1750,23 +1768,102 @@ fieldset.contents {
 
 /* Narrow screens */
 
-/* In server mode the header also holds the suite link and the person: the save status keeps only its icon for
-   sighted users, and screen readers still hear its text. */
-@media (max-width: 1560px) {
+/* The header, from wide to narrow. The widths come from the longest texts: an administrator in Finnish. The words of
+   the save status and the person's name go first (screen readers still hear them), then the menu moves to a row of its
+   own, and then behind the menu button. Nothing scrolls sideways. */
+
+@media (max-width: 1800px) {
   .app-header-server .save-status .label {
     position: absolute;
     width: 1px;
     height: 1px;
-    margin: -1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
 }
 
-/* The person's name gives way to the navigation; the sign-out button stays. */
-@media (max-width: 1360px) {
+@media (min-width: 1521px) and (max-width: 1680px), (max-width: 900px) {
   .user-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1520px) {
+  :root {
+    --header-h: 100px;
+  }
+
+  .app-header {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0 0.75rem;
+  }
+
+  .main-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .header-tools {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 880px) {
+  :root {
+    --header-h: 56px;
+  }
+
+  .menu-button {
+    display: inline-grid;
+  }
+
+  .main-nav {
+    display: none;
+  }
+
+  .main-nav.open {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0.5rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .suite-long {
+    display: none;
+  }
+
+  .suite-short {
+    display: inline;
+  }
+}
+
+/* Phones: the tools on a row of their own. */
+@media (max-width: 620px) {
+  :root {
+    --header-h: 96px;
+  }
+
+  .header-tools {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-header {
+    column-gap: 0.5rem;
+  }
+
+  .brand-mark {
     display: none;
   }
 }
@@ -1779,37 +1876,9 @@ fieldset.contents {
   .key-figures {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
-  .main-nav a span {
-    display: none;
-  }
-
-  .main-nav a[aria-current='page'] span {
-    display: inline;
-  }
 }
 
 @media (max-width: 760px) {
-  .app-header {
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    padding: 0.5rem 0.75rem 0;
-  }
-
-  .main-nav {
-    order: 3;
-    flex-basis: 100%;
-    padding-bottom: 0.4rem;
-  }
-
-  .main-nav a span {
-    display: inline;
-  }
-
-  .header-tools {
-    margin-left: auto;
-  }
-
   .save-status .label {
     display: none;
   }
