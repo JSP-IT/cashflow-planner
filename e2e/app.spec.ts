@@ -168,6 +168,8 @@ test('the report prints without the navigation and in light colours', async ({ b
   await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeHidden();
   const background = await page.evaluate(() => getComputedStyle(document.querySelector('.report-sheet')!).backgroundColor);
   expect(background).toBe('rgb(255, 255, 255)');
+  // The tables scroll on their own only on the screen: on paper nothing of them is cut.
+  for (const table of await page.locator('.report-table').all()) await expect(table).toHaveCSS('overflow-x', 'visible');
   await context.close();
 });
 

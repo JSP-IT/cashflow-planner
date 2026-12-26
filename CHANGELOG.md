@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file. The format is b
 - The header fits at every width. In server mode the menu went under the link to the suite and the sign-out button on
   laptops, and scrolled sideways on phones. The menu is now on a row of its own when there is no room beside it, and
   behind a menu button on small screens.
+- The report page no longer scrolls sideways as a whole on phones: its tables scroll on their own. The printed report is as
+  before.
 - A shortage of cash that is already over is no longer listed as waiting in the dashboard's Today in JSP-IT Business Suite,
   and it no longer hides the next shortage ahead. Today now tells of the same shortage as the bell.
 

@@ -1255,7 +1255,7 @@ label.checkbox {
 
 .scenario-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -1405,6 +1405,13 @@ label.checkbox {
 
 .report-sheet > section {
   margin-bottom: 1.25rem;
+}
+
+/* Only on the screen: a printed table must not be cut. */
+@media screen {
+  .report-table {
+    overflow-x: auto;
+  }
 }
 
 .report-header {

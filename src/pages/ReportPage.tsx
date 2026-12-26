@@ -120,70 +120,75 @@ export function ReportPage() {
 
         <section>
           <h3>{t('report.periods')}</h3>
-          <table className="data-table compact">
-            <thead>
-              <tr>
-                <th scope="col">{t('common.period')}</th>
-                <th scope="col" className="num">
-                  {t('forecast.opening')}
-                </th>
-                <th scope="col" className="num">
-                  {t('forecast.inflow')}
-                </th>
-                <th scope="col" className="num">
-                  {t('forecast.outflow')}
-                </th>
-                <th scope="col" className="num">
-                  {t('forecast.closing')}
-                </th>
-                <th scope="col" className="num">
-                  {t('forecast.lowest')}
-                </th>
-                <th scope="col">{t('forecast.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {forecast.periods.map((p) => (
-                <tr key={p.key}>
-                  <th scope="row">{periodLabel(p, granularity, language)}</th>
-                  <td className="num">{money(p.opening)}</td>
-                  <td className="num">{money(p.inflow)}</td>
-                  <td className="num">{money(p.outflow)}</td>
-                  <td className={`num ${p.closing < 0 ? 'negative' : ''}`}>{money(p.closing)}</td>
-                  <td className={`num ${p.lowest < 0 ? 'negative' : ''}`}>{money(p.lowest)}</td>
-                  <td>
-                    <StatusBadge status={p.status} />
-                  </td>
+          {/* On a narrow screen the table scrolls on its own; the region can be focused to scroll it with the keyboard. */}
+          <div className="report-table" role="region" aria-label={t('report.periods')} tabIndex={0}>
+            <table className="data-table compact">
+              <thead>
+                <tr>
+                  <th scope="col">{t('common.period')}</th>
+                  <th scope="col" className="num">
+                    {t('forecast.opening')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('forecast.inflow')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('forecast.outflow')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('forecast.closing')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('forecast.lowest')}
+                  </th>
+                  <th scope="col">{t('forecast.status')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {forecast.periods.map((p) => (
+                  <tr key={p.key}>
+                    <th scope="row">{periodLabel(p, granularity, language)}</th>
+                    <td className="num">{money(p.opening)}</td>
+                    <td className="num">{money(p.inflow)}</td>
+                    <td className="num">{money(p.outflow)}</td>
+                    <td className={`num ${p.closing < 0 ? 'negative' : ''}`}>{money(p.closing)}</td>
+                    <td className={`num ${p.lowest < 0 ? 'negative' : ''}`}>{money(p.lowest)}</td>
+                    <td>
+                      <StatusBadge status={p.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section className="page-break">
           <h3>{t('report.items')}</h3>
-          <table className="data-table compact">
-            <thead>
-              <tr>
-                <th scope="col">{t('common.name')}</th>
-                <th scope="col">{t('plan.schedule')}</th>
-                <th scope="col">{t('common.category')}</th>
-                <th scope="col" className="num">
-                  {t('common.amount')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {planned.map((i) => (
-                <tr key={i.id}>
-                  <th scope="row">{i.name}</th>
-                  <td>{describeSchedule(i, t, language)}</td>
-                  <td>{categoryName(i.categoryId)}</td>
-                  <td className={`num ${i.direction === 'in' ? 'positive' : 'negative'}`}>{money(i.direction === 'in' ? i.amount : -i.amount)}</td>
+          <div className="report-table" role="region" aria-label={t('report.items')} tabIndex={0}>
+            <table className="data-table compact">
+              <thead>
+                <tr>
+                  <th scope="col">{t('common.name')}</th>
+                  <th scope="col">{t('plan.schedule')}</th>
+                  <th scope="col">{t('common.category')}</th>
+                  <th scope="col" className="num">
+                    {t('common.amount')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {planned.map((i) => (
+                  <tr key={i.id}>
+                    <th scope="row">{i.name}</th>
+                    <td>{describeSchedule(i, t, language)}</td>
+                    <td>{categoryName(i.categoryId)}</td>
+                    <td className={`num ${i.direction === 'in' ? 'positive' : 'negative'}`}>{money(i.direction === 'in' ? i.amount : -i.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section>

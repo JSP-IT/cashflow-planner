@@ -289,6 +289,26 @@ for (const [locale, name] of [['fi-FI', 'Kassavirtasuunnittelu'], ['en-GB', 'Cas
   });
 }
 
+for (const locale of ['fi-FI', 'en-GB']) {
+  test(`no page is wider than the screen (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, serviceWorkers: 'block' });
+    await playServer(context, 'admin', { bar: FULL_BAR });
+    const page = await context.newPage();
+    const tooWide: string[] = [];
+    for (const path of ['/', '/plan', '/forecast', '/scenarios', '/actuals', '/report', '/settings']) {
+      await page.goto(`./#${path}`);
+      await expect(page.locator(`header nav a[href="#${path}"]`)).toHaveAttribute('aria-current', 'page');
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (pageWidth > width) tooWide.push(`${path} is ${pageWidth} px wide at ${width} px`);
+      }
+    }
+    expect(tooWide).toEqual([]);
+    await context.close();
+  });
+}
+
 test('on a phone the menu is behind a button, with the keyboard too', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
   await playServer(context, 'admin', { bar: FULL_BAR });
