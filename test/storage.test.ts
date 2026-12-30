@@ -47,6 +47,7 @@ function sampleData(): AppData {
     links: [
       { ...newSourceLink('quotation-calculator', 'quote:7'), probability: 40 },
       { ...newSourceLink('contract-reminder', 'contract:3'), excluded: true },
+      { ...newSourceLink('contract-reminder', 'contract:4'), countInFull: true },
     ],
   };
 }
@@ -228,6 +229,7 @@ describe('backups', () => {
     ['a win probability over 100', (b) => (b.links[0].probability = 101), 'links[0].probability'],
     ['a win probability with decimals', (b) => (b.links[0].probability = 40.5), 'links[0].probability'],
     ['a record id with spaces', (b) => (b.links[0].source = 'quote 7'), 'links[0].source'],
+    ['a count in full that is not yes or no', (b) => (b.links[0].countInFull = 'yes'), 'links[0].countInFull'],
     ['an app id in capitals', (b) => (b.links[0].app = 'Quotes'), 'links[0].app'],
   ];
 

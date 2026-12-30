@@ -10,7 +10,7 @@ export { sampleData } from '../../src/domain/samples.ts';
 export { BASE_SCENARIO_ID, LIMITS, LANGUAGES, PERSONAL_SETTINGS } from '../../src/domain/types.ts';
 export type { Actual, AppData, Category, CurrencyCode, Language, PersonalSettings, PlannedItem, Scenario, Settings, SharedSettings, SourceLink } from '../../src/domain/types.ts';
 export { buildForecast, horizonOf, type Flow, type Forecast } from '../../src/forecast/forecast.ts';
-export type { LinkedAnswer, LinkedItem, LinkedSource, LinkedState } from '../../src/forecast/linked.ts';
+export type { LinkedAnswer, LinkedCover, LinkedItem, LinkedSource, LinkedState } from '../../src/forecast/linked.ts';
 export {
   BACKUP_FORMAT,
   BACKUP_VERSION,

@@ -231,6 +231,20 @@ describe('Expense Calculator', () => {
       expect(result.stale.map((s) => s.item.name).sort()).toEqual(['Accounting', 'Business insurance', 'Van leasing', 'Workshop rent']);
     });
 
+    it('tells when the notes are cut, and does not see them as changed the next time', () => {
+      const csv = `Name,Type,Amount,Notes\nWorkshop rent,fixed,100,${'a'.repeat(1_001)}\nAccounting,fixed,420,${'b'.repeat(1_000)}\n`;
+      const result = importExpenseCalculatorCsv(csv, options, 'en');
+      expect(result.rows.map((r) => [r.notesCut, r.item.notes.length])).toEqual([
+        [true, 1_000],
+        [false, 1_000],
+      ]);
+      const again = importExpenseCalculatorCsv(csv, { ...options, items: result.rows.map((r) => r.item) }, 'en');
+      expect(again.rows.map((r) => [r.action, r.notesCut])).toEqual([
+        ['unchanged', true],
+        ['unchanged', false],
+      ]);
+    });
+
     it('does not list an expense whose row has a problem, and reports duplicates', () => {
       const plan = first();
       const twice = { ...plan.items.find((i) => i.name === 'Van leasing')!, id: 'second-van', createdAt: '2099-01-01T00:00:00.000Z' };

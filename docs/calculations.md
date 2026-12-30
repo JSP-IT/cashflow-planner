@@ -112,9 +112,38 @@ payments as **one-off items** on their dates, for every scenario. The rules of t
   percent (40 % is `4000`): 40 % of €1,000.01 = €400.004 → **€400.00**; 50 % of €0.01 = €0.005 → **€0.01**. A share
   that rounds to zero is not a payment. The scenario's change is then applied to the counted amount as to any planned
   payment, and its delay to the date.
+- What is left of a payment after invoices (below) is what the share is counted of.
 - They are not stored in the plan: the forecast uses the apps' latest answer (or the last known one when an app cannot
   be reached), so the same plan can give a different forecast when the other apps change. The actual payments'
   comparison with the plan and the suite's summary, feed, agenda and notifications use the plan's own items only.
+
+### One sale once
+
+A sale can be a quotation, then a contract, then one or more invoices, and each of their apps gives the money it expects.
+The order of precedence is **invoice, contract, quotation**. A payment gives way only when the later record tells, by app
+and id, what it is about. Names, customers, dates and amounts are never compared.
+
+1. **A contract made from a quotation** (its `origin`) takes the place of the whole quotation while both are given.
+   Quotation Calculator leaves the quotation out itself as soon as it knows of the contract; this covers the time before
+   that. It works between different apps only: a contract that Contract Reminder makes from another contract is new money.
+2. **An invoice** takes its amount with VAT (its *cover*) from the payments of the quotation or contract it tells about:
+   first from the payment it names, then from the earliest payment on, to zero but never under it. What remains is
+   still expected. When the quotation is no longer in the forecast, or has given way to a contract, the amount is taken
+   from the contract made from it.
+3. **A payment of an invoice** makes the open amount of the invoice smaller, not its cover. A paid invoice is not in the
+   forecast, and its cover stays, so the quotation does not come back. A **credit note** makes the cover smaller, and that
+   part of the quotation or contract is expected again.
+
+Example: a contract of €7,460.00 made from a quotation, and an invoice of €3,730.00 of which €1,000.00 has been paid. The
+forecast has €3,730.00 of the contract and €2,730.00 of the invoice.
+
+- A cover that names a payment outside the days asked (its id ends with the date) is not taken from other payments. A cover
+  of a repeating contract that names no payment is taken from the earliest payments of the forecast, also when the
+  invoice was for an earlier month.
+- Only income gives way. Costs, the plan's own payments and imported quotations are never changed or left out.
+- **Count in full** on the Plan page turns this off for one quotation or contract.
+- An app in another currency than the plan's is left out with its covers. Without a role in Invoicing neither its invoices nor its covers
+  are known, and the quotation or contract is expected as its own app gives it.
 
 ## Actual payments and the rolling forecast
 

@@ -6,8 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- In server mode, the expected payments of **Invoicing** (when it is released) can be in the forecast. A sale is then counted
+  once while it goes from a quotation to a contract, to invoices and to their payment: what is on an invoice is no longer
+  expected of the quotation or the contract, and a contract takes the place of the quotation it was made from. This
+  happens only when the apps tell by id what a record was made from; nothing is guessed from names or amounts. The
+  plan's own payments are never changed or left out.
+- *From other apps* on the Plan page tells what was left out, and which invoice or contract has it. **Count in full**
+  brings it back for that quotation or contract. The choice goes with backups and the suite's export and import.
+
 ### Fixed
 
+- The import from Expense Calculator tells when a note is longer than the plan's 1,000 characters and only its beginning
+  is taken. Earlier the end was left out without telling.
 - *To Expense Calculator* no longer writes payments that have ended, such as a loan that has been paid back. Expense
   Calculator counted them as costs that go on. The message after the export tells how many payments were left out.
 

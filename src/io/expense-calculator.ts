@@ -134,6 +134,8 @@ export interface ExpenseRow {
   /** The VAT rate in millionths: 25.5 % is 255 000. */
   vatRate: number;
   vat: VatHandling;
+  /** The file's notes are longer than the plan's (Expense Calculator allows 2,000 characters): only the beginning is taken. */
+  notesCut: boolean;
   /** The category name of the file ('' when none), and whether the category is created by the import. */
   categoryName: string;
   newCategory: boolean;
@@ -301,7 +303,8 @@ export function importExpenseCalculatorCsv(input: string, options: ExpenseImport
     const vat = rawVat === '' ? 0 : parseDecimal(rawVat, 4);
     if (vat === null || vat > 1_000_000) rowProblems.push({ line, column: headers.vat, code: 'invalidNumber', value: rawVat });
     const includesVat = flag('includesVat', false);
-    const notes = get('notes').replace(CONTROL, '').slice(0, LIMITS.notes);
+    const fileNotes = get('notes').replace(CONTROL, '');
+    const notes = fileNotes.slice(0, LIMITS.notes);
     const categoryName = get('category').replace(CONTROL, '').slice(0, LIMITS.name);
 
     if (rowProblems.length > 0 || amount === null || !months || paymentMonth === null || vat === null) {
@@ -376,6 +379,7 @@ export function importExpenseCalculatorCsv(input: string, options: ExpenseImport
       paymentMonth,
       fileAmount: amount,
       vatRate: vat,
+      notesCut: fileNotes.length > LIMITS.notes,
       vat: vat === 0 ? 'none' : includesVat ? 'included' : options.addVat ? 'added' : 'asWritten',
       categoryName,
       newCategory: item.categoryId?.startsWith('new:') ?? false,

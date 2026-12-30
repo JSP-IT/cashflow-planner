@@ -371,14 +371,17 @@ export class AppStore {
   // Records of other apps (server mode)
 
   /**
-   * Changes the plan's choices for a record of another app: whether it is left out of the forecast, and the win
-   * probability of a sent quotation. The choices are kept per app and record, so they apply to whatever the app gives
+   * Changes the plan's choices for a record of another app: whether it is left out of the forecast, the win
+   * probability of a sent quotation, and whether it is counted in full although it has been invoiced. The choices are kept per app and record, so they apply to whatever the app gives
    * for the record later.
    */
-  setLink(app: string, source: string, change: Partial<Pick<SourceLink, 'excluded' | 'probability'>>): SourceLink {
+  setLink(app: string, source: string, change: Partial<Pick<SourceLink, 'excluded' | 'probability'>> & { countInFull?: boolean }): SourceLink {
     const existing = this.data.links.find((l) => l.app === app && l.source === source);
     if (!existing && this.data.links.length >= LIMITS.links) throw new LimitError('links');
-    const record = existing ? touched({ ...existing, ...change }) : { ...newSourceLink(app, source), ...change };
+    const { countInFull = existing?.countInFull ?? false, ...rest } = change;
+    const { countInFull: _before, ...own } = existing ?? newSourceLink(app, source);
+    const chosen: SourceLink = { ...own, ...rest, ...(countInFull ? { countInFull: true as const } : {}) };
+    const record = existing ? touched(chosen) : chosen;
     this.commit({ ...this.data, links: existing ? this.data.links.map((l) => (l.id === record.id ? record : l)) : [...this.data.links, record] }, { put: { links: [record] } });
     return record;
   }

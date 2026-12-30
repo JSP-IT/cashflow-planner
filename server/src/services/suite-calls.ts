@@ -63,6 +63,9 @@ export const SUITE_HOSTS: Record<string, string> = {
   'cashflow-planner': 'cashflow',
   'staff-manager': 'staff',
   timesheet: 'timesheet',
+  'customer-management': 'customers',
+  'project-management': 'projects',
+  invoicing: 'invoices',
 };
 
 /**

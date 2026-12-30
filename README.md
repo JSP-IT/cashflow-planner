@@ -87,7 +87,7 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 - **Expected payments from other suite apps (server mode, optional):** sent and accepted quotations of Quotation
   Calculator and the recurring payments of Contract Reminder's contracts appear in the forecast as read-only lines,
   linked back to their records; leave a record out, or give a sent quotation a win probability to count that share of
-  it. See [Expected payments from other apps](#expected-payments-from-other-apps).
+  it. A sale that goes from a quotation to a contract and to invoices is counted once. See [Expected payments from other apps](#expected-payments-from-other-apps).
 
 ## Screenshots
 
@@ -206,7 +206,7 @@ where the plan stays in your own browser; the server that serves the page only g
 | The network or the web server, local mode | After the first visit everything works, also after closing and reopening the page. New versions come when the server can be reached again. |
 | The app's server, server mode | A change that could not be saved stays in the open page and is sent again every few seconds. A page opened then says that the server cannot be reached; it never shows an empty local plan instead. |
 | The sign-in provider, server mode | Nobody new can sign in. Those who are signed in go on until their session ends, but the other apps' payments are not refreshed when the access token has expired. |
-| Quotation Calculator or Contract Reminder | The payments that it gave last stay in the forecast, marked as last known with their time. |
+| Quotation Calculator, Contract Reminder or Invoicing | The payments that it gave last, and what it told of invoiced money, stay in the forecast, marked as last known with their time. |
 | The suite's dashboard | The notification bell and the administrators' messages are missing. Everything else works. |
 
 ### Examples
@@ -243,6 +243,7 @@ Every integration is optional. Files work in both modes; the direct connections 
 | [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator) | [Expected income in the forecast](#expected-payments-from-other-apps) | **In:** the expected payments of sent and accepted quotations: title, status, dates, amounts and a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Quotation Calculator |
 | Quotation Calculator | [Export file](#quotation-calculator-and-expense-calculator) (JSON) | **In:** accepted and, if you want, sent quotations as expected income | None; works also in local mode |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Recurring payments in the forecast](#expected-payments-from-other-apps) | **In:** the payments of contracts, as income or costs, with a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Contract Reminder |
+| Invoicing (not released yet) | [Open invoices in the forecast](#expected-payments-from-other-apps) | **In:** the open amounts of issued invoices with a link, and which quotation or contract each invoice is about | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Invoicing |
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | [CSV file](#importing-from-expense-calculator) | **In:** fixed expenses as recurring payments. **Out:** recurring payments as fixed expenses | None; works also in local mode |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Payments and balance warnings by day | **Out:** payments due, expected income and warnings | Server mode; `SUITE_AGENDA_URLS` in those apps, nothing here |
 | [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
@@ -275,7 +276,8 @@ payment of the plan, and nothing is sent back.
 so there are no direct connections, but the files work.
 
 **Limitations:** the same money can be counted twice if you both import a quotation from a file and show it directly:
-use one way, or leave one out. The other apps' payments are asked for at most 731 days. There is no connection to banks;
+use one way, or leave one out. Between the other apps' payments this is avoided when the apps tell what a contract or an
+invoice was made from. The other apps' payments are asked for at most 731 days. There is no connection to banks;
 a bank statement is imported as a CSV file. The file formats are in [docs/integrations.md](docs/integrations.md), and how
 the suite's apps are connected in
 [App connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
@@ -628,7 +630,8 @@ changes. The language is only ever saved in the person's own browser, never in t
 With `SUITE_CASHFLOW_URLS` in server mode, the forecast also shows the money that other suite apps expect: the sent
 and accepted quotations of Quotation Calculator as income, and the recurring payments of Contract Reminder's
 contracts as income or costs (suite issues #36 and #37). Any app that offers the suite's cashflow endpoint
-(`GET /api/suite/cashflow?from=&to=`) can be listed; there is nothing specific to the two apps. In Business
+(`GET /api/suite/cashflow?from=&to=`) can be listed; there is nothing specific to the two apps. Invoicing's open invoices
+come the same way when it is released: add its address then. In Business
 Suite's compose file:
 
 ```yaml
@@ -652,9 +655,14 @@ Suite's compose file:
   make them, viewers see them), are kept per app and record, so they stay when the apps answer again, and go with
   backups and the suite's export and import. The payments themselves are never stored in the plan: a payment the app
   no longer gives disappears from the forecast.
-- **Avoid counting the same money twice:** a quotation imported earlier from a Quotation Calculator file, a payment
-  entered by hand, or an accepted quotation that has also become a contract in Contract Reminder may already be in the
-  plan. Leave out one of the two.
+- **One sale is counted once.** An invoice comes before a contract, and a contract before a quotation, when the apps
+  tell by id what was made from what. The invoiced part is taken off the quotation or contract, and the rest is still
+  expected; part payments and credit notes are taken into account. The section tells what was left out and which invoice or
+  contract has it, and **Count in full** brings it back. The rules, with an example, are in
+  [docs/calculations.md](docs/calculations.md#one-sale-once).
+- **What you still have to look at:** a quotation imported earlier from a Quotation Calculator file or a payment entered
+  by hand is never matched with the other apps' payments. Leave out one of the two. The same holds for a contract that an
+  older version of Contract Reminder gives without telling which quotation it was made from.
 - **The days asked** are from the plan's opening date, or the day after the actual payments recorded, to the end of
   the forecast, at most 731 days (the contract's limit): with a forecast of 36 months the last months get no payments
   from the other apps. When actual payments cover the whole forecast, nothing is asked.
@@ -774,7 +782,7 @@ The web page uses a small JSON API; every request needs the session cookie, and 
 | `GET /api/suite-bar` | viewer | The suite bar from the dashboard (`unread`, `unreadText`, `panelUrl`, `messages`), or 204 when there is none |
 | `POST /api/suite-bar/messages/<id>/dismiss` | viewer | Dismisses a suite message at the dashboard; always 204 |
 | `PUT /api/suite-bar/language` with `{language}` | viewer | Tells the suite the language (`fi` or `en`) the person chose in the app |
-| `GET /api/linked-payments` | viewer | The other apps' expected payments for the plan's days (`range`, `signIn`, and per app `app`, `name`, `state`, `currency`, `fetchedAt`, `stale`, `items` in cents); `?refresh=1` asks the apps now. 404 without `SUITE_CASHFLOW_URLS`. |
+| `GET /api/linked-payments` | viewer | The other apps' expected payments for the plan's days (`range`, `signIn`, and per app `app`, `name`, `state`, `currency`, `fetchedAt`, `stale`, `items` in cents, and `covers` when the app gives them); `?refresh=1` asks the apps now. 404 without `SUITE_CASHFLOW_URLS`. |
 | `GET /healthz` | – | Health check |
 
 Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints

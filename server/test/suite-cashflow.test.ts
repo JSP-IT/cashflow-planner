@@ -11,8 +11,9 @@ import { migrate, openDatabase } from '../src/db/database.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { SESSION_COOKIE, sessionProviderTokens, setSessionProviderTokens } from '../src/auth/sessions.ts';
 import { OIDC_COOKIE } from '../src/routes/sso.ts';
-import { amountCents, cashflowRange, CASHFLOW_FORCE_MIN_MS, CASHFLOW_REFRESH_MS, MAX_CASHFLOW_ITEMS, readCashflow } from '../src/services/suite-cashflow.ts';
+import { amountCents, cashflowRange, CASHFLOW_FORCE_MIN_MS, CASHFLOW_REFRESH_MS, MAX_CASHFLOW_ITEMS, MAX_COVERS, readCashflow } from '../src/services/suite-cashflow.ts';
 import type { LinkedAnswer, SourceLink } from '../src/shared.ts';
+import { linkedLines } from '../../src/forecast/linked.ts';
 import { Client, CLIENT_ID, PUBLIC_URL, type TestApp } from './helpers.ts';
 import { person, startProvider, type FakeProvider, type IssuedTokens } from './oidc-provider.ts';
 
@@ -461,6 +462,55 @@ describe('asking the apps', () => {
   });
 });
 
+describe('one sale from a quotation to the bank', () => {
+  it('is counted once at every step, also when an app cannot be reached, and the plan’s own payments stay', async () => {
+    const invoiceApp = await startApp();
+    const t = await makeCashflowApp({ SUITE_CASHFLOW_URLS: `${quoteApp.url},${contractApp.url},${invoiceApp.url}` });
+    const { client } = await signIn(t);
+    const own = { id: 'own-1', version: 1, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), name: 'Kitchen renovation', direction: 'in', amount: 1_240_000, date: '2027-02-14', recurrence: { frequency: 'once', interval: 1, until: '', count: 0, weekend: 'none' }, categoryId: null, scenarioId: null, notes: '', source: 'manual', sourceRef: '' };
+    expect((await client.post('/api/changes', { put: { items: [own] } })).statusCode).toBe(200);
+    const payment = (id: string, amount: string, extra: Record<string, unknown> = {}) => ({ id, source: id, direction: 'in', date: '2027-02-14', amount, vat: null, title: 'Kitchen renovation', counterparty: 'Example Homes Oy', status: 'accepted', probability: null, url: null, ...extra });
+    const body = (app: string, items: unknown[], extra: Record<string, unknown> = {}) => () => ({ status: 200, body: { contract: 1, app, currency: 'EUR', items, ...extra } });
+    const down = () => ({ status: 503, body: {} });
+    const covers = (amount: string) => ({ covers: [{ by: 'invoice:31', app: 'contract-reminder', source: 'contract:17', amount }] });
+    /** The money of the sale in the forecast, in cents, after the apps are asked again. */
+    const expected = async () => {
+      t.clock.now = new Date(t.clock.now.getTime() + CASHFLOW_REFRESH_MS);
+      const answer = await linked(client);
+      return linkedLines(answer, [], (_s, i) => i.title).reduce((sum, l) => sum + (l.planned?.amount ?? 0), 0);
+    };
+    const quote = payment('quote:41', '12400.00');
+    const contract = payment('contract:17', '12400.00', { origin: { app: 'quotation-calculator', source: 'quote:41' } });
+
+    quoteApp.answer = body('quotation-calculator', [quote]);
+    contractApp.answer = body('contract-reminder', []);
+    invoiceApp.answer = body('invoicing', [], { covers: [] });
+    expect(await expected()).toBe(1_240_000);
+    // The contract is made. Quotation Calculator cannot be reached, so its last answer still has the quotation.
+    quoteApp.answer = down;
+    contractApp.answer = body('contract-reminder', [contract]);
+    expect(await expected()).toBe(1_240_000);
+    quoteApp.answer = body('quotation-calculator', []);
+    expect(await expected()).toBe(1_240_000);
+    // Part of it is invoiced, then that invoice is partly paid and paid, and then Invoicing goes down.
+    invoiceApp.answer = body('invoicing', [payment('invoice:31', '4000.00', { status: 'issued' })], covers('4000.00'));
+    expect(await expected()).toBe(1_240_000);
+    invoiceApp.answer = body('invoicing', [payment('invoice:31', '1500.00', { status: 'partially_paid' })], covers('4000.00'));
+    expect(await expected()).toBe(990_000);
+    invoiceApp.answer = body('invoicing', [], covers('4000.00'));
+    expect(await expected()).toBe(840_000);
+    invoiceApp.answer = down;
+    expect(await expected()).toBe(840_000);
+    expect(sourceOf(await linked(client), 'invoicing')).toMatchObject({ state: 'unavailable', stale: true, covers: [{ by: 'invoice:31', amount: 400_000 }] });
+    // Without a role in Invoicing nothing of it is known or kept: the contract is expected as it tells itself.
+    invoiceApp.answer = () => ({ status: 403, body: { error: 'forbidden', message: 'x' } });
+    expect(await expected()).toBe(1_240_000);
+
+    expect((await client.get('/api/data')).json().items).toEqual([expect.objectContaining({ id: 'own-1', amount: 1_240_000, date: '2027-02-14', version: 1 })]);
+    await invoiceApp.close();
+  });
+});
+
 describe('checking an app’s answer', () => {
   const range = { from: '2026-12-01', to: '2027-11-30' };
   const base = 'http://quotes:8080';
@@ -522,6 +572,40 @@ describe('checking an app’s answer', () => {
     expect(read([], { app: 'my-own-app', name: 'My own app' })!.name).toBe('My own app');
     expect(read([], { app: 'my-own-app', name: 'x'.repeat(81) })!.name).toBe('my-own-app');
     expect(read([], { app: 'my-own-app' })!.name).toBe('my-own-app');
+  });
+
+  it('keeps valid covers and origins, one cover per invoice, record and payment', () => {
+    const cover = { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', amount: '1860.00' };
+    const parsed = read([item({ origin: { app: 'quotation-calculator', source: 'quotation:3' } }), item({ id: 'x:2', origin: { app: 'Quotes', source: 'quotation:3' } }), item({ id: 'x:3', origin: 'quotation:3' })], {
+      covers: [
+        cover,
+        { ...cover, amount: '1.00' },
+        { ...cover, item: 'quotation:41', amount: '20.00' },
+        { ...cover, by: 'invoice 32' },
+        { ...cover, by: undefined },
+        { ...cover, by: 'invoice:33', app: 'Quotes' },
+        { ...cover, by: 'invoice:34', source: '' },
+        { ...cover, by: 'invoice:35', amount: 1860 },
+        { ...cover, by: 'invoice:36', amount: '0.00' },
+        { ...cover, by: 'invoice:37', amount: '-5.00' },
+        { ...cover, by: 'invoice:38', item: 5 },
+        'not a cover',
+      ],
+    })!;
+    expect(parsed.covers).toEqual([
+      { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', item: null, amount: 186_000 },
+      { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', item: 'quotation:41', amount: 2_000 },
+    ]);
+    // An item with an unusable origin is still an expected payment.
+    expect(parsed.items.map((i) => [i.id, i.origin])).toEqual([
+      ['quotation:41', { app: 'quotation-calculator', source: 'quotation:3' }],
+      ['x:2', undefined],
+      ['x:3', undefined],
+    ]);
+    expect(read([])!.covers).toBeNull();
+    expect(read([], { covers: 'none' })!.covers).toBeNull();
+    const many = Array.from({ length: 2100 }, (_, i) => ({ ...cover, by: `invoice:${i}` }));
+    expect(read([], { covers: many })!.covers).toHaveLength(MAX_COVERS);
   });
 
   it('reads decimal amounts exactly', () => {
@@ -587,6 +671,18 @@ describe('the plan’s choices for records of other apps', () => {
     expect(twice.json()).toMatchObject({ path: 'links[1].source' });
   });
 
+  it('may count a record in full, and say nothing of it otherwise', async () => {
+    const t = await makeCashflowApp();
+    const editor = (await signIn(t, 'editor')).client;
+    const full = link({ countInFull: true });
+    expect((await editor.post('/api/changes', { put: { links: [full, link({ source: 'quotation:42' })] } })).statusCode).toBe(200);
+    const bad = await editor.post('/api/changes', { put: { links: [{ ...link({ source: 'quotation:43' }), countInFull: 'yes' }] } });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toMatchObject({ path: 'links[0].countInFull' });
+    const links = (await editor.get('/api/backup')).json().links as SourceLink[];
+    expect(links.map((l) => [l.source, 'countInFull' in l])).toEqual(expect.arrayContaining([['quotation:41', true], ['quotation:42', false]]));
+  });
+
   it('are not part of the dashboard’s activity feed', async () => {
     const t = await makeCashflowApp();
     const editor = (await signIn(t, 'editor')).client;
@@ -599,6 +695,16 @@ describe('the plan’s choices for records of other apps', () => {
 });
 
 describe('the migration', () => {
+  it('keeps the last known payments, which have no covers yet', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, MIGRATIONS.slice(0, 4));
+    const ts = NOW.toISOString();
+    db.prepare("INSERT INTO users (id, email, name, role, created_at, updated_at) VALUES (1, 'a@example.com', 'A', 'editor', ?, ?)").run(ts, ts);
+    db.prepare("INSERT INTO linked_payments (user_id, base_url, app, name, currency, items, fetched_at) VALUES (1, 'http://quotes:8080', 'quotation-calculator', 'Quotation Calculator', 'EUR', '[]', ?)").run(ts);
+    expect(migrate(db)).toEqual([5]);
+    expect(db.prepare('SELECT app, items, covers FROM linked_payments').all()).toEqual([{ app: 'quotation-calculator', items: '[]', covers: null }]);
+  });
+
   it('keeps the plan when the records table is made again', () => {
     const db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON');

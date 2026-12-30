@@ -156,6 +156,18 @@ const LINKED = {
         url: 'https://contracts.example.com/#/contracts/3',
       })),
     },
+    {
+      app: 'invoicing',
+      name: 'Invoicing',
+      state: 'ok',
+      currency: 'EUR',
+      fetchedAt: '2026-12-13T08:00:00.000Z',
+      stale: false,
+      items: [
+        { id: 'invoice:3', source: 'invoice:3', direction: 'in', date: '2027-01-12', amount: 280000, vat: 0, title: 'INV-2027-003', counterparty: 'Example Media Oy', status: 'issued', probability: null, url: 'https://invoices.example.com/invoices/3' },
+      ],
+      covers: [{ by: 'invoice:3', app: 'quotation-calculator', source: 'quote:38', item: null, amount: 280000 }],
+    },
   ],
 };
 
@@ -169,6 +181,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(section.getByRole('row', { name: /Shop extension/ })).toContainText('Not counted');
     await expect(section.getByRole('row', { name: /Warehouse lease/ })).toContainText('3 payments');
     await expect(section.getByText(/Contract Reminder cannot be reached right now/)).toBeVisible();
+    // Half of the accepted quotation is on an invoice: it is counted there and not twice.
+    await expect(section.getByRole('row', { name: /Website renewal/ })).toContainText('€2,800.00 is on the invoice INV-2027-003 (Invoicing).');
+    await expect(section.getByRole('row', { name: /Website renewal/ })).toContainText('€2,800.00 counted');
     await axe(page, `linked payments ${scheme}`);
     await section.getByLabel('Win probability').fill('40');
     await section.getByLabel('Win probability').press('Enter');

@@ -119,6 +119,11 @@ export interface SourceLink extends RecordMeta {
   excluded: boolean;
   /** The win probability in whole percent (0–100) set for a sent quotation, or null when none is set. */
   probability: number | null;
+  /**
+   * Counted in full although another record tells that it has taken the place of this one, or of a part of it (an
+   * invoice, or a contract made from a quotation). Only there when it is chosen.
+   */
+  countInFull?: true;
 }
 
 export interface Settings {

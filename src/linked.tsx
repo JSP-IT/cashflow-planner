@@ -7,7 +7,7 @@ import { appName } from './domain/app-names';
 import { APP_ID_PATTERN, SUITE_ID_PATTERN } from './domain/ids';
 import { isIsoDate } from './domain/dates';
 import type { Language, PlannedItem } from './domain/types';
-import { linkedLines, type LinkedAnswer, type LinkedItem, type LinkedLine, type LinkedSource, type LinkedState } from './forecast/linked';
+import { linkedLines, type LinkedAnswer, type LinkedCover, type LinkedItem, type LinkedLine, type LinkedSource, type LinkedState, type RecordRef } from './forecast/linked';
 import { useI18n } from './i18n';
 import { useStore, useStoreState } from './storage/context';
 
@@ -39,7 +39,22 @@ function checkItem(v: unknown): LinkedItem | null {
   if (vat !== null && !cents(vat)) return null;
   if (!text(title, 160) || !title.trim() || !text(counterparty, 160) || !text(status, 40) || !status) return null;
   if (probability !== null && (typeof probability !== 'number' || !Number.isFinite(probability) || probability < 0 || probability > 100)) return null;
-  return { id, source, direction, date, amount, vat, title, counterparty, status, probability, url: isHttpUrl(url) ? url : null };
+  const origin = checkRecord(v.origin);
+  return { id, source, direction, date, amount, vat, title, counterparty, status, probability, url: isHttpUrl(url) ? url : null, ...(origin ? { origin } : {}) };
+}
+
+function checkRecord(v: unknown): RecordRef | null {
+  if (!isRecord(v) || !text(v.app, 40) || !APP_ID_PATTERN.test(v.app) || !text(v.source, 80) || !SUITE_ID_PATTERN.test(v.source)) return null;
+  return { app: v.app, source: v.source };
+}
+
+function checkCover(v: unknown): LinkedCover | null {
+  const record = checkRecord(v);
+  if (!record || !isRecord(v)) return null;
+  const { by, item, amount } = v;
+  if (!text(by, 80) || !SUITE_ID_PATTERN.test(by) || !cents(amount) || amount === 0) return null;
+  if (item !== null && (!text(item, 80) || !SUITE_ID_PATTERN.test(item))) return null;
+  return { by, ...record, item, amount };
 }
 
 function checkSource(v: unknown): LinkedSource | null {
@@ -54,7 +69,9 @@ function checkSource(v: unknown): LinkedSource | null {
     const c = checkItem(item);
     if (c) checked.push(c);
   }
-  return { app, name, state: state as LinkedState, currency, fetchedAt, stale: stale === true, items: checked };
+  // Missing when the app does not give covers, or this app's server is older.
+  const covers = Array.isArray(v.covers) ? { covers: v.covers.slice(0, 2000).flatMap((c) => checkCover(c) ?? []) } : {};
+  return { app, name, state: state as LinkedState, currency, fetchedAt, stale: stale === true, items: checked, ...covers };
 }
 
 /** The server's answer, checked once more; null when it is not usable. */

@@ -8,7 +8,7 @@ import { formatDate, formatDateTime } from '../i18n/format';
 import { useI18n, type Translate } from '../i18n';
 import { useMoney } from '../hooks';
 import { appLabel, useLinked, useLinkedLines } from '../linked';
-import { isLinkedId, linkOf, needsProbability, type LinkedLine, type LinkedSource } from '../forecast/linked';
+import { isLinkedId, linkOf, needsProbability, type CoveredBy, type LinkedLine, type LinkedSource } from '../forecast/linked';
 import { signInUrl, useAccess } from '../session';
 import { useStore, useStoreState } from '../storage/context';
 import { LimitError } from '../storage/store';
@@ -37,6 +37,7 @@ export function FlowName({ sourceId, name }: { sourceId: string; name: string })
     <>
       <RecordLink url={line.item.url}>{name}</RecordLink>
       {line.share.included && line.share.probability < 100 && <span className="tag">{t('linked.share', { probability: formatPercent(line.share.probability) })}</span>}
+      {line.rest < line.item.amount && <span className="tag">{t('linked.restTag')}</span>}
       {line.source.stale && <span className="tag">{t('linked.lastKnownTag')}</span>}
     </>
   );
@@ -153,6 +154,35 @@ function ProbabilityField({ group, disabled }: { group: RecordGroup; disabled: b
   );
 }
 
+/** The invoices of a record's payments, each once with its whole share. */
+function invoicesOf(lines: LinkedLine[]): CoveredBy[] {
+  const invoices = new Map<string, CoveredBy>();
+  for (const c of lines.flatMap((l) => l.covered)) {
+    const key = `${c.source.app}\n${c.by}`;
+    invoices.set(key, { ...c, amount: c.amount + (invoices.get(key)?.amount ?? 0) });
+  }
+  return [...invoices.values()];
+}
+
+/** What of the record is counted elsewhere: its invoices, or the contract made from the quotation. */
+function CountedElsewhere({ group }: { group: RecordGroup }) {
+  const { t, language } = useI18n();
+  const money = useMoney();
+  const replaced = group.lines[0]!.replacedBy;
+  if (replaced) {
+    return (
+      <span className="row-note">
+        <RecordLink url={replaced.url}>{t('linked.replaced', { record: replaced.title, app: appLabel(replaced.source, language) })}</RecordLink>
+      </span>
+    );
+  }
+  return invoicesOf(group.lines).map((c) => (
+    <span key={`${c.source.app}\n${c.by}`} className="row-note">
+      <RecordLink url={c.url}>{t('linked.covered', { amount: money(c.amount), invoice: c.title ?? c.by.replace(/^invoice:/, ''), app: appLabel(c.source, language) })}</RecordLink>
+    </span>
+  ));
+}
+
 function RecordRow({ group }: { group: RecordGroup }) {
   const { t, language } = useI18n();
   const money = useMoney();
@@ -168,9 +198,11 @@ function RecordRow({ group }: { group: RecordGroup }) {
   const total = group.lines.reduce((sum, l) => sum + l.item.amount, 0);
   const sign = first.direction === 'in' ? 1 : -1;
   const sent = group.lines.some((l) => needsProbability(l.item));
-  const toggle = (include: boolean) => {
+  const full = link?.countInFull === true;
+  const elsewhere = first.direction === 'in' && group.lines.some((l) => l.replacedBy !== null || l.covered.length > 0);
+  const choose = (change: { excluded?: boolean; countInFull?: boolean }) => {
     try {
-      store.setLink(group.app, group.record, { excluded: !include });
+      store.setLink(group.app, group.record, change);
     } catch (e) {
       if (e instanceof LimitError) toast(t('linked.limit'), 'error');
       else throw e;
@@ -186,6 +218,7 @@ function RecordRow({ group }: { group: RecordGroup }) {
       <th scope="row" data-label={t('linked.record')}>
         <RecordLink url={first.url}>{first.title}</RecordLink>
         {first.counterparty && <span className="row-note">{first.counterparty}</span>}
+        {elsewhere && <CountedElsewhere group={group} />}
       </th>
       <td data-label={t('linked.status')}>
         <StatusText status={first.status} />
@@ -201,12 +234,26 @@ function RecordRow({ group }: { group: RecordGroup }) {
       <td data-label={t('linked.inForecast')}>
         <div className="linked-controls">
           <span className="checkbox-row">
-            <input id={id} type="checkbox" checked={!excluded} disabled={!canEdit} onChange={(e) => toggle(e.target.checked)} />
+            <input id={id} type="checkbox" checked={!excluded} disabled={!canEdit} onChange={(e) => choose({ excluded: !e.target.checked })} />
             <label htmlFor={id}>
               {t('linked.include')}
               <span className="visually-hidden">: {first.title}</span>
             </label>
           </span>
+          {elsewhere && !excluded && (
+            <span>
+              <span className="checkbox-row">
+                <input id={`${id}-full`} type="checkbox" checked={full} disabled={!canEdit} aria-describedby={`${id}-full-hint`} onChange={(e) => choose({ countInFull: e.target.checked })} />
+                <label htmlFor={`${id}-full`}>
+                  {t('linked.countInFull')}
+                  <span className="visually-hidden">: {first.title}</span>
+                </label>
+              </span>
+              <span id={`${id}-full-hint`} className="hint">
+                {full ? t('linked.countInFullOn') : t('linked.countInFullHint')}
+              </span>
+            </span>
+          )}
           {sent && !excluded && <ProbabilityField group={group} disabled={!canEdit} />}
         </div>
       </td>
@@ -214,8 +261,8 @@ function RecordRow({ group }: { group: RecordGroup }) {
   );
 }
 
-/** The contract's statuses, and Contract Reminder's own "ended" (payments of a contract that has ended). */
-const KNOWN_STATUSES = ['draft', 'sent', 'accepted', 'active', 'ending', 'ended'] as const;
+/** The contract's statuses, Contract Reminder's own "ended" (payments of a contract that has ended) and those of invoices. */
+const KNOWN_STATUSES = ['draft', 'sent', 'accepted', 'active', 'ending', 'ended', 'issued', 'partially_paid', 'overdue'] as const;
 
 /** A status in words; an app's own status as it gave it. */
 function StatusText({ status }: { status: string }) {

@@ -95,16 +95,18 @@ const LINKED_TEXTS = {
     bathroom: ['Bathroom renovation', 'Example Homes Ltd'],
     facade: ['Facade repair', 'Northbay Properties'],
     lease: ['Storage unit lease', 'Example Storage Ltd'],
+    invoice: ['INV-2026-031 Office refurbishment', 'Example Offices Ltd'],
   },
   'fi-FI': {
     office: ['Toimiston peruskorjaus', 'Esimerkkitoimistot Oy'],
     bathroom: ['Kylpyhuoneremontti', 'Esimerkkikodit Oy'],
     facade: ['Julkisivukorjaus', 'Pohjoislahden Kiinteistöt Oy'],
     lease: ['Varastotilan vuokra', 'Esimerkkivarasto Oy'],
+    invoice: ['INV-2026-031 Toimiston peruskorjaus', 'Esimerkkitoimistot Oy'],
   },
 };
 
-/** What Quotation Calculator and Contract Reminder could answer for the example company (invented records). */
+/** What Quotation Calculator, Contract Reminder and Invoicing could answer for the example company (invented records). */
 const linkedAnswerIn = (locale) => (settings) => linkedAnswer(settings, LINKED_TEXTS[locale]);
 function linkedAnswer(settings, texts) {
   const fetchedAt = (fixedTime ?? new Date()).toISOString();
@@ -152,6 +154,24 @@ function linkedAnswer(settings, texts) {
         ],
       },
       { app: 'contract-reminder', name: 'Contract Reminder', state: 'ok', currency: settings.currency, fetchedAt, stale: false, items: lease },
+      {
+        // The first instalment of the accepted quotation has been invoiced.
+        app: 'invoicing',
+        name: 'Invoicing',
+        state: 'ok',
+        currency: settings.currency,
+        fetchedAt,
+        stale: false,
+        items: [
+          {
+            ...quote(0, ...texts.invoice, 'issued', null, 1_200_000, planDay(settings, 3, 14)),
+            id: 'invoice:31',
+            source: 'invoice:31',
+            url: 'https://invoices.example.com/invoices/31',
+          },
+        ],
+        covers: [{ by: 'invoice:31', app: 'quotation-calculator', source: 'quote:41', item: null, amount: 1_200_000 }],
+      },
     ],
   };
 }

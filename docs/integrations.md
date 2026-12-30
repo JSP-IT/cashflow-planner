@@ -129,6 +129,8 @@ text, and are protected again in every CSV that Cashflow Planner writes. Control
   revenue model), expenses that are excluded in Expense Calculator, and a second expense with the same name as an
   earlier line (it could not be told apart when the file is imported again). Rows with problems are listed with their
   line number, column and value, and skipped; the other rows can still be imported.
+- **Long notes:** a note of the plan has at most 1,000 characters and one of Expense Calculator 2,000. Only the beginning of
+  a longer note is taken, and the preview tells which ones.
 - Every payment remembers where it came from: source `expense-calculator` and the expense's name as the source
   reference, also in backups and in server mode's export.
 
@@ -210,7 +212,8 @@ Accept-Language: fi
 ```
 
 Any app that offers the endpoint can be listed; Quotation Calculator (sent and accepted quotations, suite issue #36)
-and Contract Reminder (the recurring payments of contracts, #37) are the first. The README describes what people see:
+and Contract Reminder (the recurring payments of contracts, #37) are the first, and Invoicing (issued invoices) follows when it
+is released. The README describes what people see:
 [Expected payments from other apps](../README.md#expected-payments-from-other-apps).
 
 ### What Cashflow Planner asks
@@ -238,9 +241,21 @@ others:
 | `vat` | The same format and at most `amount`, or `null` or missing. Shown nowhere yet; kept for the record. |
 | `title` | Text, 1–160 characters after control characters are turned into spaces. |
 | `counterparty` | Text, 0–160 characters, or `null` or missing. |
-| `status` | Text, 1–40 characters. `draft`, `sent`, `accepted`, `active`, `ending` and `ended` are shown in the interface language; other values as they are. |
+| `status` | Text, 1–40 characters. `draft`, `sent`, `accepted`, `active`, `ending`, `ended`, `issued`, `partially_paid` and `overdue` are shown in the interface language; other values as they are. |
 | `probability` | A number from 0 to 100, or `null` or missing. |
 | `url` | Kept only when it is `http` or `https`, without a user name, at the app's internal address or, for a JSP-IT app, at its host name next to Cashflow Planner's own public address (`contracts.example.com` next to `cashflow.example.com`); otherwise the line has no link. |
+| `origin` | Optional: `{"app": "<app id>", "source": "<record>"}`, the record this one was made from. One of another form is ignored, and the item is kept. |
+
+The answer may also have **`covers`**, a list beside `items` (at most 2000): what the app's invoices have taken over from
+the records of other apps, also when an invoice has been paid.
+
+```json
+{ "covers": [{ "by": "invoice:32", "app": "contract-reminder", "source": "contract:17", "item": "contract:17:2027-02-01", "amount": "1240.00" }] }
+```
+
+`by` is the invoice, `app` and `source` the record, `item` (optional) the payment of the record, and `amount` a decimal
+string with VAT as above. A cover that breaks a rule is left out, and so is a second one with the same `by`, `app`, `source`
+and `item`. How they are used is in [One sale once](calculations.md#one-sale-once).
 
 - At most 2000 items per app, by date. Unknown fields are ignored. An optional top-level `name` (at most 80
   characters) names an app that Cashflow Planner does not know; JSP-IT apps get their own names in Finnish and
@@ -250,17 +265,20 @@ others:
 - 401: the person is asked to sign in again; the last known payments of the app stay, marked as such. 403: the person
   has no role in the app, and nothing of it is shown. 404 or 405: the app's version has no cashflow endpoint, and
   nothing of it is shown. Anything else, a time-out or an answer of the wrong shape: the app cannot be reached right
-  now, and its last known payments stay with their time.
+  now, and its last known payments and covers stay with their time.
 
 ### What goes into the forecast
 
 - Every item is a one-off line, "From *app*: *title*", on its `date`, linked to `url`. The scenarios' changes and
   delays apply to it as to the plan's own payments.
+- **Counted once:** what is on an invoice, and a quotation that has become a contract, is not counted a second time. The
+  Plan page tells what was left out and where it is counted.
 - **Left out records:** the person can leave any record (`app` + `source`) out of the forecast.
 - **Probability:** an item with a `probability` counts that share of its amount. An item with status `sent` and no
   `probability` counts only after someone sets a win probability for its record (a whole number 0–100) and then that
   share. Any other item counts in full. The share is rounded half up to whole cents:
   `floor((amount × probability × 100 + 5000) / 10000)` in cents, the probability to two decimals.
+- **Count in full:** the person can turn the covers and the origin off for a record.
 - The choices are records of the plan (`links` in the [backup format](backup-format.md)): kept per app and source,
   they survive the apps' answers, backups, and the suite's export and import. The items themselves are never part of
   the plan; an item the app no longer gives is no longer in the forecast.
