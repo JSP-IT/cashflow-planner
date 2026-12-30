@@ -102,7 +102,7 @@ export function PlanPage() {
           className="button"
           disabled={!data.items.some((i) => i.direction === 'out')}
           onClick={() => {
-            const { csv, exported, left } = exportExpenseCalculatorCsv(data.items, data.categories, language);
+            const { csv, exported, left } = exportExpenseCalculatorCsv(data.items, data.categories, language, today);
             download(csv, `expense-calculator-${stamp}.csv`, 'text/csv;charset=utf-8');
             toast(t('plan.exported', { exported, left }));
           }}

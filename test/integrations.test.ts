@@ -260,7 +260,7 @@ describe('Expense Calculator', () => {
       newPlannedItem({ name: 'Sales', direction: 'in', amount: 9000, date: '2027-01-04', recurrence: recurring({}) }),
       newPlannedItem({ name: 'Van', direction: 'out', amount: 9000, date: '2027-01-04', recurrence: recurring({}), scenarioId: 'x' }),
     ];
-    const { csv, exported, left } = exportExpenseCalculatorCsv(items, categories, 'en');
+    const { csv, exported, left } = exportExpenseCalculatorCsv(items, categories, 'en', '2026-12-09');
     expect(exported).toBe(3);
     expect(left).toBe(1);
     expect(csv.split('\r\n')).toEqual([
@@ -277,9 +277,27 @@ describe('Expense Calculator', () => {
       ['Loan', 240_000, 'monthly', 3],
       ['Rent', 215_000, 'monthly', 1],
     ]);
-    const fi = exportExpenseCalculatorCsv(items, categories, 'fi').csv.split('\r\n');
+    const fi = exportExpenseCalculatorCsv(items, categories, 'fi', '2026-12-09').csv.split('\r\n');
     expect(fi[0]).toBe(`${BOM}Nimi;Kategoria;Tyyppi;Summa;Jakso;Maksukuukausi;Alv %;Summa sisältää alv:n;Prosenttia myynnistä;Mukana;Muistiinpanot`);
     expect(fi[2]).toBe('Loan;;kiinteä;2400,00;neljännesvuosittain;2;0;kyllä;;kyllä;');
+  });
+
+  it('leaves ended payments out of the export', () => {
+    const payment = (name: string, date: string, recurrence: Parameters<typeof recurring>[0]) =>
+      newPlannedItem({ name, direction: 'out', amount: 10_000, date, recurrence: recurring(recurrence) });
+    const items = [
+      payment('Ended by date', '2026-01-15', { until: '2026-11-30' }),
+      payment('No date left before the end', '2026-01-15', { until: '2027-01-10' }),
+      payment('Ended by count', '2026-01-31', { interval: 3, count: 4 }), // The last one on 31 October.
+      payment('Ended yearly', '2024-03-01', { frequency: 'yearly', count: 2 }),
+      payment('Last one today', '2026-10-20', { count: 3 }),
+      payment('Last one ahead', '2026-01-20', { frequency: 'yearly', count: 2 }),
+      payment('Starts later', '2028-05-01', { count: 1 }),
+      payment('Goes on', '2020-02-29', { frequency: 'yearly', weekend: 'next' }),
+    ];
+    const { csv, exported, left } = exportExpenseCalculatorCsv(items, categories, 'en', '2026-12-20');
+    expect(csv.split('\r\n').slice(1, -1).map((l) => l.split(',')[0])).toEqual(['Goes on', 'Last one ahead', 'Last one today', 'Starts later']);
+    expect([exported, left]).toEqual([4, 4]);
   });
 });
 

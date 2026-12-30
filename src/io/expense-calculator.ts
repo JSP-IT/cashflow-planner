@@ -10,12 +10,13 @@
 //   the expense's name in any case) instead of adding them twice; payments entered by hand are never touched.
 //   Earlier imports that the file no longer has are listed, and removed only when the user asks.
 // - Export: the plan's recurring payments (monthly, every three months or yearly) in the same CSV, as fixed expenses
-//   with the amount as paid.
+//   with the amount as paid. A payment whose last date has passed is no longer a running cost and is left out.
 
-import { addMonths, isoOf, ymd } from '../domain/dates';
+import { addDays, addMonths, isoOf, maxDate, ymd } from '../domain/dates';
 import { newId, nowIso } from '../domain/ids';
 import { formatMoneyInput, mulDivRound, parseDecimal } from '../domain/money';
 import { LIMITS, type Category, type Language, type PlannedItem, type Recurrence } from '../domain/types';
+import { occurrences } from '../forecast/recurrence';
 import { CsvFormatError, MAX_CSV_BYTES, MAX_CSV_ROWS, normalizeHeader, parseCsv, toCsv, unescapeField, delimiterFor, type RowProblem } from './csv';
 
 type Column = 'name' | 'category' | 'type' | 'amount' | 'period' | 'paymentMonth' | 'vat' | 'includesVat' | 'percent' | 'included' | 'notes';
@@ -416,6 +417,14 @@ export function expensePeriodOf(item: PlannedItem): { period: 'monthly' | 'quart
   return null;
 }
 
+/** True when a payment that repeats every `months` months has no dates left from `today` on. */
+function hasEnded(item: PlannedItem, months: number, today: string): boolean {
+  // One whole period from today or the first payment always has a date, unless the payment has ended. The three days
+  // are for the weekend rule.
+  const end = addDays(addMonths(maxDate(today, item.date), months), 3);
+  return occurrences(item.date, item.recurrence, today, end).length === 0;
+}
+
 const PERIOD_WORDS: Record<Language, Record<'monthly' | 'quarterly' | 'annual', string>> = {
   en: { monthly: 'monthly', quarterly: 'quarterly', annual: 'annual' },
   fi: { monthly: 'kuukausittain', quarterly: 'neljännesvuosittain', annual: 'vuosittain' },
@@ -423,9 +432,15 @@ const PERIOD_WORDS: Record<Language, Record<'monthly' | 'quarterly' | 'annual', 
 
 /**
  * The plan's recurring payments as Expense Calculator's expense CSV. Amounts are as paid (VAT 0 %, "includes VAT"),
- * so Expense Calculator counts them in full. Returns the file and the number of payments it could not take.
+ * so Expense Calculator counts them in full. Returns the file and the number of payments that were left out: those it
+ * cannot take, and those that have ended before today.
  */
-export function exportExpenseCalculatorCsv(items: readonly PlannedItem[], categories: readonly Category[], language: Language): { csv: string; exported: number; left: number } {
+export function exportExpenseCalculatorCsv(
+  items: readonly PlannedItem[],
+  categories: readonly Category[],
+  language: Language,
+  today: string,
+): { csv: string; exported: number; left: number } {
   const yes = language === 'fi' ? 'kyllä' : 'yes';
   const fixed = language === 'fi' ? 'kiinteä' : 'fixed';
   const rows: string[][] = [];
@@ -433,7 +448,7 @@ export function exportExpenseCalculatorCsv(items: readonly PlannedItem[], catego
   for (const item of [...items].sort((a, b) => a.name.localeCompare(b.name))) {
     if (item.direction !== 'out' || item.scenarioId !== null) continue;
     const period = expensePeriodOf(item);
-    if (!period) {
+    if (!period || hasEnded(item, monthsOf(item.recurrence), today)) {
       left++;
       continue;
     }

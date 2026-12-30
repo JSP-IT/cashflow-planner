@@ -164,7 +164,7 @@ export const en = {
   'plan.deleteText': 'Delete “{name}” from the plan? It is removed from every scenario.',
   'plan.deleted': 'Planned payment deleted.',
   'plan.saved': 'Planned payment saved.',
-  'plan.exported': 'Expense Calculator CSV saved: {exported} recurring payments. {left} payments that Expense Calculator cannot take (weekly, one-off or other intervals) were left out.',
+  'plan.exported': 'Expense Calculator CSV saved: {exported} recurring payments. {left} payments were left out: they have ended, or Expense Calculator cannot take them (weekly, one-off or other intervals).',
   'plan.limit': 'The plan already has the maximum of 2,000 planned payments.',
 
   'schedule.once': 'Once on {date}',

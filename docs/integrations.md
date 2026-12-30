@@ -171,7 +171,9 @@ paid in another month, marketing back on, a new cleaning contract, and accountin
   month of the first payment).
 - Type `fixed`, VAT 0 % and "Amount includes VAT" `yes`: the amount is what is paid, so Expense Calculator counts it
   in full without adding VAT. Included `yes`. The category name and notes are copied.
-- Weekly, one-off and other intervals, income and scenario-only payments are left out; the application says how many.
+- Weekly, one-off and other intervals, income and scenario-only payments are left out, and so are payments that have
+  **ended**: the end date or the last of the number of payments has passed, so they are no longer a running cost. The
+  application says how many payments were left out.
 - English or Finnish headers and number format follow the interface language.
 
 ## Other data
