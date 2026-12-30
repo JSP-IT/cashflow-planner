@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- *To Expense Calculator* no longer writes payments that have ended, such as a loan that has been paid back. Expense
+  Calculator counted them as costs that go on. The message after the export tells how many payments were left out.
+
 ## [0.6.0] - 2026-12-26
 
 ### Added

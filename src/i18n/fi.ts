@@ -168,7 +168,7 @@ export const fi: Record<MessageKey, string> = {
   'plan.deleted': 'Suunniteltu maksu poistettu.',
   'plan.saved': 'Suunniteltu maksu tallennettu.',
   'plan.exported':
-    'Kululaskurin CSV tallennettu: {exported} toistuvaa maksua. {left} maksua, joita Kululaskuri ei voi ottaa (viikoittaiset, kertaluonteiset tai muut välit), jätettiin pois.',
+    'Kululaskurin CSV tallennettu: {exported} toistuvaa maksua. {left} maksua jätettiin pois: ne ovat päättyneet, tai Kululaskuri ei voi ottaa niitä (viikoittaiset, kertaluonteiset tai muut välit).',
   'plan.limit': 'Suunnitelmassa on jo enimmäismäärä, 2 000 suunniteltua maksua.',
 
   'schedule.once': 'Kerran {date}',
