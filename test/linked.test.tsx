@@ -189,6 +189,19 @@ describe('checking the server’s answer in the browser', () => {
     ]);
   });
 
+  it('keeps good origins and covers and drops broken ones', () => {
+    const cover = { by: 'invoice:31', app: 'quotation-calculator', source: 'quote:7', item: null, amount: 5_000, date: '2026-12-01', title: 'INV 31', url: 'https://invoices.example.com/invoices/31' };
+    const plain = { date: null, title: null, url: null };
+    const answer = checkLinkedAnswer(
+      body([{ ...good, origin: { app: 'quotation-calculator', source: 'quote:7' } }, { ...good, id: 'quote:8', origin: { app: 'Quotes', source: 'quote:7' } }], {
+        covers: [cover, { ...cover, item: 'quote:7', date: '2026-13-01', title: ' ', url: 'javascript:alert(1)' }, { ...cover, by: 'invoice:32', date: 5, title: 5, url: undefined }, { ...cover, by: 'invoice 31' }, { ...cover, app: '' }, { ...cover, source: undefined }, { ...cover, amount: '50.00' }, { ...cover, item: 7 }, null],
+      }),
+    )!.sources[0]!;
+    expect(answer.items.map((i) => i.origin)).toEqual([{ app: 'quotation-calculator', source: 'quote:7' }, undefined]);
+    expect(answer.covers).toEqual([cover, { ...cover, item: 'quote:7', ...plain }, { ...cover, by: 'invoice:32', ...plain }]);
+    expect(checkLinkedAnswer(body([good]))!.sources[0]).not.toHaveProperty('covers');
+  });
+
   it('drops broken apps and refuses answers that are not answers', () => {
     expect(checkLinkedAnswer(body([good], { app: 'Not An Id' }))!.sources).toEqual([]);
     expect(checkLinkedAnswer(body([good], { state: 'great' }))!.sources).toEqual([]);
@@ -216,6 +229,15 @@ describe('storing the choices', () => {
       ['contract-reminder', 'contract:3', true, null],
       ['quotation-calculator', 'quote:7', true, 40],
     ]);
+  });
+
+  it('keeps the choice to count a record in full only while it is made', async () => {
+    const store = await AppStore.open('en', await Database.open('linked-in-full'), '2026-12-09');
+    store.setLink('quotation-calculator', 'quote:7', { probability: 40 });
+    expect(store.setLink('quotation-calculator', 'quote:7', { countInFull: true })).toMatchObject({ probability: 40, countInFull: true, version: 2 });
+    expect(store.setLink('quotation-calculator', 'quote:7', { excluded: true })).toMatchObject({ countInFull: true, excluded: true });
+    // As before in the backup when it is not chosen, for older versions of the app.
+    expect(store.setLink('quotation-calculator', 'quote:7', { countInFull: false })).not.toHaveProperty('countInFull');
   });
 
   it('opens a database of the first release and adds the store for the choices', async () => {
@@ -373,6 +395,52 @@ describe('the Plan page in server mode', () => {
     expect(line).toHaveTextContent('40 % counted');
     expect(line).toHaveTextContent('€480.00');
     expect(within(again).queryByText('From Contract Reminder: Office lease')).not.toBeInTheDocument();
+  });
+
+  it('tells which invoice has a quotation’s money, and counts the quotation in full on request', async () => {
+    const quoted = { app: 'quotation-calculator', source: 'quote:8' };
+    const invoiced = {
+      ...first,
+      sources: [
+        first.sources[0],
+        source({
+          app: 'contract-reminder',
+          name: 'Contract Reminder',
+          items: [item({ id: 'contract:9', source: 'contract:9', title: 'Shop contract', amount: 100_000, origin: { app: 'quotation-calculator', source: 'quote:7' } })],
+        }),
+        source({
+          app: 'invoicing',
+          name: 'Invoicing',
+          items: [item({ id: 'invoice:31', source: 'invoice:31', title: 'INV-2026-031', status: 'partially_paid', amount: 10_000, url: 'https://invoices.example.com/invoices/31' })],
+          covers: [
+            { by: 'invoice:31', ...quoted, item: null, amount: 20_000, date: null, title: null, url: null },
+            { by: 'invoice:30', ...quoted, item: null, amount: 5_000, date: '2026-11-30', title: 'INV-2026-030', url: 'https://invoices.example.com/invoices/30' },
+            { by: 'invoice:29', ...quoted, item: null, amount: 1_000, date: null, title: null, url: null },
+          ],
+        }),
+      ],
+    };
+    server('editor', [], () => ok(invoiced));
+    const u = await start();
+    await u.click(screen.getByRole('link', { name: 'Plan' }));
+    const quotes = await waitFor(() => app('Quotation Calculator'));
+    const website = within(quotes).getByRole('row', { name: /Website renewal/ });
+    expect(website).toHaveTextContent('€200.00 is on the invoice INV-2026-031 (Invoicing).');
+    expect(within(website).getByRole('link', { name: /INV-2026-031/ })).toHaveAttribute('href', 'https://invoices.example.com/invoices/31');
+    // A paid invoice is not in the forecast any more: its cover has the name and the link, or else its id is told.
+    expect(website).toHaveTextContent('€50.00 is on the invoice INV-2026-030 (Invoicing).');
+    expect(within(website).getByRole('link', { name: /INV-2026-030/ })).toHaveAttribute('href', 'https://invoices.example.com/invoices/30');
+    expect(website).toHaveTextContent('€10.00 is on the invoice 29 (Invoicing).');
+    expect(website).toHaveTextContent('€240.00 counted');
+    const shop = within(quotes).getByRole('row', { name: /Shop extension/ });
+    expect(shop).toHaveTextContent('Not counted: Shop contract (Contract Reminder) was made from this and is counted instead.');
+    expect(within(app('Invoicing')).getByRole('row', { name: /INV-2026-031/ })).toHaveTextContent('Partly paid');
+
+    await u.click(within(website).getByRole('checkbox', { name: 'Count in full: Website renewal' }));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1));
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ put: { links: [{ ...quoted, countInFull: true, excluded: false }] } });
+    expect(website).not.toHaveTextContent('counted');
+    expect(website).toHaveTextContent('Counted in full in spite of that.');
   });
 
   it('shows viewers the choices stored in the plan without letting them change them', async () => {

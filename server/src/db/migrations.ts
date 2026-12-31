@@ -134,4 +134,13 @@ ALTER TABLE sessions ADD COLUMN sid TEXT NOT NULL DEFAULT '';
 CREATE INDEX sessions_sid ON sessions (sid);
 `,
   },
+  {
+    version: 5,
+    name: '005_linked_covers',
+    sql: `
+-- What an app last told it has taken over from the records of the other apps ("covers": an invoice of a quotation or a
+-- contract), checked, as JSON. NULL for an app that does not give covers, and until the app is asked again.
+ALTER TABLE linked_payments ADD COLUMN covers TEXT;
+`,
+  },
 ];

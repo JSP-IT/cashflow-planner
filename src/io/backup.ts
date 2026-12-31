@@ -261,7 +261,9 @@ function readActual(value: unknown, path: string): Actual {
 function readLink(value: unknown, path: string): SourceLink {
   const r = Reader.of(value, path);
   const probability = r.raw('probability') === null ? null : r.int('probability', 0, 100);
-  return { ...r.meta(), app: r.string('app', 40, APP_ID_PATTERN), source: r.string('source', 80, SUITE_ID_PATTERN), excluded: r.boolean('excluded'), probability };
+  // Not in backups before the invoices of Invoicing, and written only when it is chosen.
+  const countInFull = r.raw('countInFull') !== undefined && r.boolean('countInFull') ? ({ countInFull: true } as const) : {};
+  return { ...r.meta(), app: r.string('app', 40, APP_ID_PATTERN), source: r.string('source', 80, SUITE_ID_PATTERN), excluded: r.boolean('excluded'), probability, ...countInFull };
 }
 
 /** The validation of one record of each kind, as in a backup: for the changes that the server receives. */

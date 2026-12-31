@@ -216,6 +216,7 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
   const created = rows.filter((r) => r.action === 'create');
   const updated = rows.filter((r) => r.action === 'update');
   const unchanged = rows.filter((r) => r.action === 'unchanged');
+  const cut = rows.filter((r) => r.notesCut).length;
   const removing = remove && result ? result.stale : [];
   const changes = created.length + updated.length + removing.length;
 
@@ -328,6 +329,7 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
                       <th scope="row">
                         {r.item.name}
                         <span className="row-note">{t('expense.line', { line: r.line })}</span>
+                        {r.notesCut && <span className="row-note">{t('expense.notesCut')}</span>}
                       </th>
                       <td className="num">
                         {money(r.item.amount)}
@@ -349,6 +351,7 @@ export function ExpenseImportDialog({ onClose }: { onClose: () => void }) {
               </table>
             </div>
           )}
+          {cut > 0 && <p>{t('expense.notesCutSummary', { count: cut })}</p>}
           {result.newCategories.length > 0 && <p>{t('csv.newCategories', { names: result.newCategories.map((c) => c.name).join(', ') })}</p>}
           {result.skipped.length > 0 && (
             <>
