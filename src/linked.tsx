@@ -51,10 +51,18 @@ function checkRecord(v: unknown): RecordRef | null {
 function checkCover(v: unknown): LinkedCover | null {
   const record = checkRecord(v);
   if (!record || !isRecord(v)) return null;
-  const { by, item, amount } = v;
+  const { by, item, amount, date, title, url } = v;
   if (!text(by, 80) || !SUITE_ID_PATTERN.test(by) || !cents(amount) || amount === 0) return null;
   if (item !== null && (!text(item, 80) || !SUITE_ID_PATTERN.test(item))) return null;
-  return { by, ...record, item, amount };
+  return {
+    by,
+    ...record,
+    item,
+    amount,
+    date: text(date, 10) && isIsoDate(date) ? date : null,
+    title: text(title, 160) && title.trim() ? title : null,
+    url: isHttpUrl(url) ? url : null,
+  };
 }
 
 function checkSource(v: unknown): LinkedSource | null {

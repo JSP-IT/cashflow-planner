@@ -221,6 +221,9 @@ is released. The README describes what people see:
 - `from` is the plan's opening date, or the day after the actual payments recorded when they reach into the
   forecast; `to` is the end of the forecast, but at most 731 days after `from` (the contract's limit,
   `to − from ≤ 731`). Nothing is asked when actual payments cover the whole forecast.
+- When the actual payments are recorded through today or later, `from` is yesterday (or the opening date, when it is later).
+  An open invoice from before the forecast (`direction` `in`, `status` `issued`, `partially_paid` or `overdue`) is then
+  expected on the first day of the forecast; other items from before that day are left out.
 - `Accept-Language` is the person's interface language.
 - The apps are asked in parallel, at most 5 seconds each, again for a person after 5 minutes (or a change of the days
   or the language), and at once when the person refreshes (at most every 10 seconds).
@@ -236,7 +239,7 @@ others:
 | `id` | `^[A-Za-z0-9_.:-]{1,80}$`, unique in the answer (a repeated id is left out). |
 | `source` | `^[A-Za-z0-9_.:-]{1,80}$`: the record. The person's choices are kept per app and `source`. |
 | `direction` | `in` or `out`. |
-| `date` | An ISO date from `from` to `to`. |
+| `date` | An ISO date from the asked `from` to `to`. |
 | `amount` | A decimal string with exactly two decimals, more than zero, at most 100,000,000.00 as for the plan's own payments (`"1240.00"`). Read as whole cents, without floating point. |
 | `vat` | The same format and at most `amount`, or `null` or missing. Shown nowhere yet; kept for the record. |
 | `title` | Text, 1–160 characters after control characters are turned into spaces. |
@@ -250,11 +253,14 @@ The answer may also have **`covers`**, a list beside `items` (at most 2000): wha
 the records of other apps, also when an invoice has been paid.
 
 ```json
-{ "covers": [{ "by": "invoice:32", "app": "contract-reminder", "source": "contract:17", "item": "contract:17:2027-02-01", "amount": "1240.00" }] }
+{ "covers": [{ "by": "invoice:32", "app": "contract-reminder", "source": "contract:17", "item": "contract:17:2027-02-01", "amount": "1240.00",
+  "date": "2027-02-15", "title": "2027-0032 Asunto Oy Koivurinne", "url": "https://invoices.example.com/invoices/32" }] }
 ```
 
 `by` is the invoice, `app` and `source` the record, `item` (optional) the payment of the record, and `amount` a decimal
-string with VAT as above. A cover that breaks a rule is left out, and so is a second one with the same `by`, `app`, `source`
+string with VAT as above. `date` (the due date of the invoice), `title` and `url` are optional and follow the rules of an
+item's; one that breaks them is ignored, and the cover is kept. They tell which invoice it is also when it has been paid,
+and whether it was about an earlier month. A cover that breaks another rule is left out, and so is a second one with the same `by`, `app`, `source`
 and `item`. How they are used is in [One sale once](calculations.md#one-sale-once).
 
 - At most 2000 items per app, by date. Unknown fields are ignored. An optional top-level `name` (at most 80

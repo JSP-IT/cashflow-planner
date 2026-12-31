@@ -11,7 +11,7 @@ import { migrate, openDatabase } from '../src/db/database.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { SESSION_COOKIE, sessionProviderTokens, setSessionProviderTokens } from '../src/auth/sessions.ts';
 import { OIDC_COOKIE } from '../src/routes/sso.ts';
-import { amountCents, cashflowRange, CASHFLOW_FORCE_MIN_MS, CASHFLOW_REFRESH_MS, MAX_CASHFLOW_ITEMS, MAX_COVERS, readCashflow } from '../src/services/suite-cashflow.ts';
+import { amountCents, askedRange, cashflowRange, CASHFLOW_FORCE_MIN_MS, CASHFLOW_REFRESH_MS, MAX_CASHFLOW_ITEMS, MAX_COVERS, readCashflow } from '../src/services/suite-cashflow.ts';
 import type { LinkedAnswer, SourceLink } from '../src/shared.ts';
 import { linkedLines } from '../../src/forecast/linked.ts';
 import { Client, CLIENT_ID, PUBLIC_URL, type TestApp } from './helpers.ts';
@@ -220,6 +220,17 @@ describe('the days asked', () => {
     expect(cashflowRange({ ...plan, openingDate: '2027-01-01', horizonMonths: 36 })).toEqual({ from: '2027-01-01', to: '2029-01-01' });
     expect(cashflowRange({ ...plan, actualsThrough: '2027-11-30' })).toBeNull();
   });
+  it('start from yesterday when the actuals are recorded over today, for open invoices dated today', () => {
+    const asked = (from: string, to = '2027-11-30', today = '2026-12-07', opening = plan.openingDate) => askedRange({ from, to }, opening, today);
+    expect(asked('2026-12-06')).toEqual({ from: '2026-12-06', to: '2027-11-30' });
+    expect(asked('2026-12-08')).toEqual({ from: '2026-12-06', to: '2027-11-30' });
+    expect(asked('2027-02-01')).toEqual({ from: '2026-12-06', to: '2027-11-30' });
+    // Never from before the plan, and at most 731 days.
+    expect(asked('2026-12-08', '2027-11-30', '2026-12-07', '2026-12-07')).toEqual({ from: '2026-12-07', to: '2027-11-30' });
+    expect(asked('2026-12-10', '2026-12-31', '2026-12-07', '2026-12-10')).toEqual({ from: '2026-12-10', to: '2026-12-31' });
+    expect(asked('2026-12-08', '2028-12-08')).toEqual({ from: '2026-12-06', to: '2028-12-06' });
+    expect(asked('2029-01-01', '2029-11-30')).toEqual({ from: '2029-01-01', to: '2029-11-30' });
+  });
 });
 
 describe('without the feature', () => {
@@ -341,7 +352,30 @@ describe('asking the apps', () => {
     expect(saved.statusCode, saved.body).toBe(200);
     const answer = await linked(client);
     expect(answer.range).toEqual({ from: '2027-02-01', to: '2027-11-30' });
-    expect(Object.fromEntries(quoteApp.received[1]!.query)).toEqual({ from: '2027-02-01', to: '2027-11-30' });
+    // Asked from yesterday for the open invoices; the other payments of the recorded days are left out.
+    expect(Object.fromEntries(quoteApp.received[1]!.query)).toEqual({ from: '2026-12-06', to: '2027-11-30' });
+    expect(answer.sources.flatMap((s) => s.items.map((i) => i.date))).toEqual(['2027-02-14', '2027-02-01', '2027-03-01']);
+  });
+
+  it('keep an overdue invoice in the forecast when the actuals are recorded through today', async () => {
+    const t = await makeCashflowApp({ SUITE_CASHFLOW_URLS: contractApp.url });
+    const { client } = await signIn(t);
+    const invoice = { id: 'invoice:31', source: 'invoice:31', direction: 'in', date: '2026-12-07', amount: '500.00', vat: null, title: '2026-0031 Example Homes Oy', counterparty: 'Example Homes Oy', status: 'overdue', probability: null, url: null };
+    // As Invoicing answers: only what is dated within the days asked.
+    contractApp.answer = (query) => ({ status: 200, body: { contract: 1, app: 'invoicing', currency: 'EUR', covers: [], items: [invoice, { ...invoice, id: 'x:1', source: 'x:1', status: 'accepted' }].filter((i) => i.date >= query.get('from')! && i.date <= query.get('to')!) } });
+    const through = async (actualsThrough: string) => {
+      const data = (await client.get('/api/data')).json();
+      expect((await client.post('/api/changes', { settings: { ...data.settings, actualsThrough }, base: { 'settings:default': data.settings.version } })).statusCode).toBe(200);
+      const answer = await linked(client);
+      return { from: answer.range!.from, items: answer.sources[0]!.items.map((i) => [i.id, i.date]) };
+    };
+    expect(await through('2026-12-06')).toEqual({ from: '2026-12-07', items: [['invoice:31', '2026-12-07'], ['x:1', '2026-12-07']] });
+    expect(await through('2026-12-07')).toEqual({ from: '2026-12-08', items: [['invoice:31', '2026-12-08']] });
+    // The last known answer keeps it too, on the first day after the recorded ones.
+    contractApp.answer = () => ({ status: 503, body: {} });
+    t.clock.now = new Date(t.clock.now.getTime() + CASHFLOW_REFRESH_MS);
+    expect(await through('2026-12-20')).toEqual({ from: '2026-12-21', items: [['invoice:31', '2026-12-21']] });
+    expect(sourceOf(await linked(client), 'invoicing')).toMatchObject({ state: 'unavailable', stale: true });
   });
 
   it('shows the other apps when one is down, with the last known items and their time', async () => {
@@ -575,12 +609,13 @@ describe('checking an app’s answer', () => {
   });
 
   it('keeps valid covers and origins, one cover per invoice, record and payment', () => {
-    const cover = { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', amount: '1860.00' };
+    const cover = { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', amount: '1860.00', date: '2027-02-14', title: '2027-0031 Example Homes Oy', url: 'http://quotes:8080/invoices/31' };
     const parsed = read([item({ origin: { app: 'quotation-calculator', source: 'quotation:3' } }), item({ id: 'x:2', origin: { app: 'Quotes', source: 'quotation:3' } }), item({ id: 'x:3', origin: 'quotation:3' })], {
       covers: [
         cover,
         { ...cover, amount: '1.00' },
-        { ...cover, item: 'quotation:41', amount: '20.00' },
+        { ...cover, item: 'quotation:41', amount: '20.00', date: '14.2.2027', title: 'x'.repeat(161), url: 'https://elsewhere.example.net/31' },
+        { by: 'invoice:39', app: cover.app, source: cover.source, amount: '5.00' },
         { ...cover, by: 'invoice 32' },
         { ...cover, by: undefined },
         { ...cover, by: 'invoice:33', app: 'Quotes' },
@@ -593,8 +628,9 @@ describe('checking an app’s answer', () => {
       ],
     })!;
     expect(parsed.covers).toEqual([
-      { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', item: null, amount: 186_000 },
-      { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', item: 'quotation:41', amount: 2_000 },
+      { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', item: null, amount: 186_000, date: '2027-02-14', title: '2027-0031 Example Homes Oy', url: 'http://quotes:8080/invoices/31' },
+      { by: 'invoice:31', app: 'quotation-calculator', source: 'quotation:41', item: 'quotation:41', amount: 2_000, date: null, title: null, url: null },
+      { by: 'invoice:39', app: 'quotation-calculator', source: 'quotation:41', item: null, amount: 500, date: null, title: null, url: null },
     ]);
     // An item with an unusable origin is still an expected payment.
     expect(parsed.items.map((i) => [i.id, i.origin])).toEqual([

@@ -665,7 +665,8 @@ Suite's compose file:
   older version of Contract Reminder gives without telling which quotation it was made from.
 - **The days asked** are from the plan's opening date, or the day after the actual payments recorded, to the end of
   the forecast, at most 731 days (the contract's limit): with a forecast of 36 months the last months get no payments
-  from the other apps. When actual payments cover the whole forecast, nothing is asked.
+  from the other apps. When actual payments cover the whole forecast, nothing is asked. An invoice that is still open
+  does not vanish when the actual payments are recorded over its day: it is expected on the first day after them.
 - **How it is asked:** the page asks its own server (`GET /api/linked-payments`), and the server asks every app in
   parallel with the signed-in person's own access token (the same tokens as the suite bar, kept only with
   `SUITE_URL` or `SUITE_CASHFLOW_URLS`), so each person sees only the records they may see in that app. It waits at

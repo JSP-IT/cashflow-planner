@@ -137,9 +137,15 @@ and id, what it is about. Names, customers, dates and amounts are never compared
 Example: a contract of €7,460.00 made from a quotation, and an invoice of €3,730.00 of which €1,000.00 has been paid. The
 forecast has €3,730.00 of the contract and €2,730.00 of the invoice.
 
-- A cover that names a payment outside the days asked (its id ends with the date) is not taken from other payments. A cover
-  of a repeating contract that names no payment is taken from the earliest payments of the forecast, also when the
-  invoice was for an earlier month.
+- A cover that names a payment outside the days of the forecast (its id ends with the date) is not taken from other payments.
+- A cover that names no payment is not taken from **repeating** payments (their id is not the record's own) when its invoice
+  was due before the first day of the forecast: last month's invoice was about last month, and next month is still
+  expected. The same holds when the invoice is of the quotation that the contract was made from. A single payment is
+  covered whenever the invoice was due. A cover without a date is taken from the earliest payments.
+- An **open invoice** (issued, partly paid or overdue) from before the first day of the forecast is expected on that first
+  day. An overdue invoice is dated today, so it would otherwise vanish when the actual payments are recorded through
+  today. When its payment has been recorded here but not yet in Invoicing, it is counted twice until it is: mark it paid there, or
+  leave the invoice out meanwhile. Other payments from before that day belong to the actual payments.
 - Only income gives way. Costs, the plan's own payments and imported quotations are never changed or left out.
 - **Count in full** on the Plan page turns this off for one quotation or contract.
 - An app in another currency than the plan's is left out with its covers. Without a role in Invoicing neither its invoices nor its covers

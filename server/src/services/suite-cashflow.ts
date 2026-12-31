@@ -17,8 +17,10 @@ import {
   APP_ID_PATTERN,
   appName,
   horizonOf,
+  inForecast,
   isIsoDate,
   LIMITS,
+  localIsoDate,
   SUITE_ID_PATTERN,
   type Language,
   type LinkedAnswer,
@@ -79,6 +81,21 @@ export function cashflowRange(settings: Pick<SharedSettings, 'openingDate' | 'ho
   return { from, to: last < horizon.end ? last : horizon.end };
 }
 
+/**
+ * The days an app is asked for the forecast's `range`. When the actuals are recorded through today or later, the
+ * question starts from yesterday all the same: an open invoice may be dated today (an overdue one always is, by the clock of
+ * its app) and must not vanish. `inForecast` then leaves out everything else from before the range. When the days would be
+ * too many for one question, the end comes earlier.
+ */
+export function askedRange(range: { from: string; to: string }, openingDate: string, today: string): { from: string; to: string } {
+  const yesterday = addDays(today, -1);
+  const from = yesterday > openingDate ? yesterday : openingDate;
+  if (from >= range.from) return range;
+  const last = addDays(from, MAX_RANGE_DAYS);
+  if (last < range.from) return range;
+  return { from, to: last < range.to ? last : range.to };
+}
+
 /** A checked cashflow answer: the app, its name, its currency and its valid items in the range. */
 export interface CashflowAnswer {
   app: string;
@@ -97,9 +114,10 @@ function readOrigin(value: unknown): LinkedItem['origin'] | null {
 
 /**
  * The covers of an answer: what the app's invoices have taken over from the records of other apps. Those that are not
- * valid, and a second one of the same invoice for the same record and payment, are left out one by one.
+ * valid, and a second one of the same invoice for the same record and payment, are left out one by one. The invoice's date,
+ * name and link are extra: without a usable one the cover still counts.
  */
-function readCovers(value: unknown): LinkedCover[] | null {
+function readCovers(value: unknown, link: (url: unknown) => string | null): LinkedCover[] | null {
   if (!Array.isArray(value)) return null;
   const covers: LinkedCover[] = [];
   const seen = new Set<string>();
@@ -114,7 +132,15 @@ function readCovers(value: unknown): LinkedCover[] | null {
     const key = [raw.by, record.app, record.source, item ?? ''].join('\n');
     if (seen.has(key)) continue;
     seen.add(key);
-    covers.push({ by: raw.by, ...record, item, amount });
+    covers.push({
+      by: raw.by,
+      ...record,
+      item,
+      amount,
+      date: typeof raw.date === 'string' && isIsoDate(raw.date) ? raw.date : null,
+      title: cleanText(raw.title, 160) || null,
+      url: link(raw.url),
+    });
   }
   return covers;
 }
@@ -168,7 +194,7 @@ export function readCashflow(body: unknown, range: { from: string; to: string },
   // A JSP-IT app is kept with its English name (people are shown the name in their own language), another app with the
   // name it gives (as the directory and task endpoints do) or its id.
   const name = appName(app, 'en', cleanText(body.name, 80) || app);
-  return { app, name, currency: body.currency, items: items.slice(0, MAX_CASHFLOW_ITEMS), covers: readCovers(body.covers) };
+  return { app, name, currency: body.currency, items: items.slice(0, MAX_CASHFLOW_ITEMS), covers: readCovers(body.covers, (url) => link(app, url)) };
 }
 
 interface Stored {
@@ -264,9 +290,11 @@ export class SuiteCashflow {
   }
 
   private async collect(userId: number, sessionToken: string, lang: Language, settings: SharedSettings, refresh: boolean, log?: Logger): Promise<LinkedAnswer> {
-    const range = cashflowRange(settings);
-    if (!range) return { range: null, signIn: false, sources: [] };
-    const key = `${lang}:${range.from}:${range.to}`;
+    const wanted = cashflowRange(settings);
+    if (!wanted) return { range: null, signIn: false, sources: [] };
+    const asked = askedRange(wanted, settings.openingDate, localIsoDate(this.now()));
+    const range = { from: wanted.from, to: asked.to };
+    const key = `${lang}:${asked.from}:${asked.to}`;
     const at = this.now().getTime();
     const due = this.urls.filter((base) => {
       const last = this.remembered.get(`${userId}\n${base}`);
@@ -285,7 +313,7 @@ export class SuiteCashflow {
           this.remembered.set(`${userId}\n${base}`, { at: 0, state: 'sign_in', app: last?.app ?? null, key: '' });
         }
       } else {
-        await Promise.all(due.map((base) => this.ask(userId, base, range, key, accessToken, lang, log)));
+        await Promise.all(due.map((base) => this.ask(userId, base, asked, key, accessToken, lang, log)));
       }
     }
 
@@ -301,7 +329,7 @@ export class SuiteCashflow {
       if (app === APP_ID || (app !== null && seen.has(app))) continue;
       if (app !== null) seen.add(app);
       const name = app ? appName(app, lang, kept?.name ?? app) : nameForUrl(base, lang);
-      const items = kept ? kept.items.filter((i) => i.date >= range.from && i.date <= range.to) : [];
+      const items = kept ? kept.items.flatMap((i) => inForecast(i, range) ?? []) : [];
       const stale = state !== 'ok' && kept !== null;
       if (kept && kept.currency !== settings.currency) {
         sources.push({ app, name, state: 'currency', currency: kept.currency, fetchedAt: kept.fetchedAt, stale, items: [] });

@@ -12,7 +12,8 @@ All notable changes to this project are documented in this file. The format is b
   once while it goes from a quotation to a contract, to invoices and to their payment: what is on an invoice is no longer
   expected of the quotation or the contract, and a contract takes the place of the quotation it was made from. This
   happens only when the apps tell by id what a record was made from; nothing is guessed from names or amounts. The
-  plan's own payments are never changed or left out.
+  plan's own payments are never changed or left out. An open invoice stays in the forecast also when the actual payments
+  are recorded through today.
 - *From other apps* on the Plan page tells what was left out, and which invoice or contract has it. **Count in full**
   brings it back for that quotation or contract. The choice goes with backups and the suite's export and import.
 

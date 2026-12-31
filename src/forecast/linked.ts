@@ -23,6 +23,10 @@ export interface LinkedCover extends RecordRef {
   /** The payment of the record that the invoice is for, such as contract:17:2027-02-01, or null. */
   item: string | null;
   amount: number;
+  /** The due date of the invoice, its name and its page, when the app tells them. */
+  date: string | null;
+  title: string | null;
+  url: string | null;
 }
 
 /** One expected payment of another app, checked by this app's server. Amounts in cents. */
@@ -111,9 +115,23 @@ export function weightedAmount(amount: number, probability: number): number {
 /** Whether the person may set a win probability for the item: a sent quotation for which the app gives none. */
 export const needsProbability = (item: Pick<LinkedItem, 'status' | 'probability'>) => item.probability === null && item.status === SENT_STATUS;
 
+/** Statuses of an invoice that is open, as Invoicing gives them. */
+const OPEN_INVOICE: readonly string[] = ['issued', 'partially_paid', 'overdue'];
+
+/**
+ * An item as the forecast from `range.from` on has it, or null when it is not in the forecast. An open invoice from before
+ * is still to be paid, though the actual payments are recorded over its day (an overdue one is dated today): it is
+ * expected on the first day of the forecast. Any other payment from before belongs to the actual payments.
+ */
+export function inForecast(item: LinkedItem, range: { from: string; to: string }): LinkedItem | null {
+  if (item.date > range.to) return null;
+  if (item.date >= range.from) return item;
+  return item.direction === 'in' && OPEN_INVOICE.includes(item.status) ? { ...item, date: range.from } : null;
+}
+
 /** The share of a payment that is on an invoice. */
 export interface CoveredBy {
-  /** The invoice's app, id, and its name and address when the invoice is in the forecast itself (not when it is paid). */
+  /** The invoice's app and id, and its name and address when the app tells them (also of a paid invoice). */
   source: LinkedSource;
   by: string;
   title: string | null;
@@ -154,6 +172,9 @@ interface Entry {
 
 const keyOf = (record: RecordRef) => `${record.app}\n${record.source}`;
 
+/** A payment of a record that repeats: the only payment of a record has the record's own id. */
+const repeats = (item: LinkedItem) => item.id !== item.source;
+
 /** Whether the item id is of a payment on a day outside the days asked: <kind>:<record>:<date>, as the contract has it. */
 function isOutside(id: string, range: LinkedAnswer['range']): boolean {
   const day = /:(\d{4}-\d{2}-\d{2})$/.exec(id)?.[1];
@@ -168,7 +189,9 @@ function isOutside(id: string, range: LinkedAnswer['range']): boolean {
  *   records of an app that gives covers do not replace anything this way: their covers tell how much they are about.
  * - A cover is subtracted from the payments of its record: first from the payment it names, then from the earliest one
  *   on. When the record is not in the forecast, or has given way, the cover goes to what was made from the record. A
- *   payment never goes under zero. A cover of a payment outside the days asked is not subtracted from the others.
+ *   payment never goes under zero. A cover of a payment outside the days asked is not subtracted from the others, and a
+ *   cover that names no payment is not subtracted from repeating payments when its invoice was due before those days:
+ *   last month's invoice was about last month.
  *
  * Only income gives way, and only the other apps' payments: the plan's own payments are not looked at here.
  */
@@ -225,7 +248,7 @@ function countOnce(entries: readonly Entry[], sources: readonly LinkedSource[], 
     from.left -= amount;
     entry.left -= amount;
     const invoice = titles.get(`${from.source.app}\n${from.cover.by}`);
-    entry.covered.push({ source: from.source, by: from.cover.by, title: invoice?.title ?? null, url: invoice?.url ?? null, amount });
+    entry.covered.push({ source: from.source, by: from.cover.by, title: invoice?.title ?? from.cover.title, url: invoice?.url ?? from.cover.url, amount });
   };
   // The covers that name their payment come first, so that the others do not use it up.
   for (const c of covers) {
@@ -233,7 +256,11 @@ function countOnce(entries: readonly Entry[], sources: readonly LinkedSource[], 
     if (named) take(c, named);
     else if (c.cover.item !== null && isOutside(c.cover.item, range)) c.left = 0;
   }
-  for (const c of covers) if (c.left > 0) for (const entry of reached(keyOf(c.cover), new Set())) take(c, entry);
+  for (const c of covers) {
+    if (c.left <= 0) continue;
+    const isPast = c.cover.item === null && c.cover.date !== null && range !== null && c.cover.date < range.from;
+    for (const entry of reached(keyOf(c.cover), new Set())) if (!isPast || !repeats(entry.item)) take(c, entry);
+  }
 }
 
 /**

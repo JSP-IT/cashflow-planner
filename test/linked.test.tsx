@@ -190,14 +190,15 @@ describe('checking the server’s answer in the browser', () => {
   });
 
   it('keeps good origins and covers and drops broken ones', () => {
-    const cover = { by: 'invoice:31', app: 'quotation-calculator', source: 'quote:7', item: null, amount: 5_000 };
+    const cover = { by: 'invoice:31', app: 'quotation-calculator', source: 'quote:7', item: null, amount: 5_000, date: '2026-12-01', title: 'INV 31', url: 'https://invoices.example.com/invoices/31' };
+    const plain = { date: null, title: null, url: null };
     const answer = checkLinkedAnswer(
       body([{ ...good, origin: { app: 'quotation-calculator', source: 'quote:7' } }, { ...good, id: 'quote:8', origin: { app: 'Quotes', source: 'quote:7' } }], {
-        covers: [cover, { ...cover, item: 'quote:7' }, { ...cover, by: 'invoice 31' }, { ...cover, app: '' }, { ...cover, source: undefined }, { ...cover, amount: '50.00' }, { ...cover, item: 7 }, null],
+        covers: [cover, { ...cover, item: 'quote:7', date: '2026-13-01', title: ' ', url: 'javascript:alert(1)' }, { ...cover, by: 'invoice:32', date: 5, title: 5, url: undefined }, { ...cover, by: 'invoice 31' }, { ...cover, app: '' }, { ...cover, source: undefined }, { ...cover, amount: '50.00' }, { ...cover, item: 7 }, null],
       }),
     )!.sources[0]!;
     expect(answer.items.map((i) => i.origin)).toEqual([{ app: 'quotation-calculator', source: 'quote:7' }, undefined]);
-    expect(answer.covers).toEqual([cover, { ...cover, item: 'quote:7' }]);
+    expect(answer.covers).toEqual([cover, { ...cover, item: 'quote:7', ...plain }, { ...cover, by: 'invoice:32', ...plain }]);
     expect(checkLinkedAnswer(body([good]))!.sources[0]).not.toHaveProperty('covers');
   });
 
@@ -412,8 +413,9 @@ describe('the Plan page in server mode', () => {
           name: 'Invoicing',
           items: [item({ id: 'invoice:31', source: 'invoice:31', title: 'INV-2026-031', status: 'partially_paid', amount: 10_000, url: 'https://invoices.example.com/invoices/31' })],
           covers: [
-            { by: 'invoice:31', ...quoted, item: null, amount: 20_000 },
-            { by: 'invoice:30', ...quoted, item: null, amount: 5_000 },
+            { by: 'invoice:31', ...quoted, item: null, amount: 20_000, date: null, title: null, url: null },
+            { by: 'invoice:30', ...quoted, item: null, amount: 5_000, date: '2026-11-30', title: 'INV-2026-030', url: 'https://invoices.example.com/invoices/30' },
+            { by: 'invoice:29', ...quoted, item: null, amount: 1_000, date: null, title: null, url: null },
           ],
         }),
       ],
@@ -425,9 +427,11 @@ describe('the Plan page in server mode', () => {
     const website = within(quotes).getByRole('row', { name: /Website renewal/ });
     expect(website).toHaveTextContent('€200.00 is on the invoice INV-2026-031 (Invoicing).');
     expect(within(website).getByRole('link', { name: /INV-2026-031/ })).toHaveAttribute('href', 'https://invoices.example.com/invoices/31');
-    // A paid invoice is not in the forecast any more: it is told by its number.
-    expect(website).toHaveTextContent('€50.00 is on the invoice 30 (Invoicing).');
-    expect(website).toHaveTextContent('€250.00 counted');
+    // A paid invoice is not in the forecast any more: its cover has the name and the link, or else its id is told.
+    expect(website).toHaveTextContent('€50.00 is on the invoice INV-2026-030 (Invoicing).');
+    expect(within(website).getByRole('link', { name: /INV-2026-030/ })).toHaveAttribute('href', 'https://invoices.example.com/invoices/30');
+    expect(website).toHaveTextContent('€10.00 is on the invoice 29 (Invoicing).');
+    expect(website).toHaveTextContent('€240.00 counted');
     const shop = within(quotes).getByRole('row', { name: /Shop extension/ });
     expect(shop).toHaveTextContent('Not counted: Shop contract (Contract Reminder) was made from this and is counted instead.');
     expect(within(app('Invoicing')).getByRole('row', { name: /INV-2026-031/ })).toHaveTextContent('Partly paid');

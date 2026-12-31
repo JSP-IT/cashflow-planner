@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { baseScenario, newPlannedItem, newSourceLink } from '../src/domain/defaults';
 import type { SourceLink } from '../src/domain/types';
 import { plannedFlows } from '../src/forecast/forecast';
-import { linkedLines, type LinkedAnswer, type LinkedCover, type LinkedItem, type LinkedSource } from '../src/forecast/linked';
+import { inForecast, linkedLines, type LinkedAnswer, type LinkedCover, type LinkedItem, type LinkedSource } from '../src/forecast/linked';
 
 const QUOTES = 'quotation-calculator';
 const CONTRACTS = 'contract-reminder';
@@ -36,7 +36,17 @@ const app = (id: string, items: LinkedItem[], fields: Partial<LinkedSource> = {}
   items,
   ...fields,
 });
-const cover = (by: string, record: [string, string], amount: number, payment: string | null = null): LinkedCover => ({ by, app: record[0], source: record[1], item: payment, amount });
+const cover = (by: string, record: [string, string], amount: number, payment: string | null = null, invoice: Partial<LinkedCover> = {}): LinkedCover => ({
+  by,
+  app: record[0],
+  source: record[1],
+  item: payment,
+  amount,
+  date: null,
+  title: null,
+  url: null,
+  ...invoice,
+});
 const answer = (...sources: LinkedSource[]): LinkedAnswer => ({ range: { from: '2027-01-01', to: '2027-12-31' }, signIn: false, sources });
 const lines = (a: LinkedAnswer, links: SourceLink[] = []) => linkedLines(a, links, (_s, i) => i.title);
 /** What the forecast counts: the item's id and the amount. */
@@ -130,10 +140,49 @@ describe('a contract with several invoices', () => {
     expect(Object.keys(counted(answer(rent, app(INVOICES, [], { covers: moved }))))).toEqual(['contract:5:2027-02-01', 'contract:5:2027-03-01']);
   });
 
+  it('does not take an invoice due before the days asked from payments that repeat', () => {
+    const past = { date: '2026-12-31' };
+    const all = { 'contract:5:2027-01-01': 124_000, 'contract:5:2027-02-01': 124_000, 'contract:5:2027-03-01': 124_000 };
+    expect(counted(answer(rent, app(INVOICES, [], { covers: [cover('invoice:1', contract, 124_000, null, past)] })))).toEqual(all);
+    // From the first day on, and without a date, it is taken from the earliest payment.
+    for (const invoice of [{ date: '2027-01-01' }, {}]) {
+      expect(Object.keys(counted(answer(rent, app(INVOICES, [], { covers: [cover('invoice:1', contract, 124_000, null, invoice)] }))))).toEqual(['contract:5:2027-02-01', 'contract:5:2027-03-01']);
+    }
+    // An invoice that names its payment is about that payment, whenever it was due.
+    expect(Object.keys(counted(answer(rent, app(INVOICES, [], { covers: [cover('invoice:1', contract, 124_000, 'contract:5:2027-02-01', past)] }))))).toEqual(['contract:5:2027-01-01', 'contract:5:2027-03-01']);
+    // A single payment has one invoice after another, whenever they were due.
+    const once = app(CONTRACTS, [item('contract:17', 746_000, '2027-02-01')]);
+    expect(counted(answer(once, app(INVOICES, [], { covers: [cover('invoice:1', [CONTRACTS, 'contract:17'], 373_000, null, past)] })))).toEqual({ 'contract:17': 373_000 });
+  });
+
+  it('follows the same rule when the invoice of a quotation reaches the contract made from it', () => {
+    const invoices = app(INVOICES, [], { covers: [cover('invoice:1', [QUOTES, 'quote:42'], 124_000, null, { date: '2026-12-15' })] });
+    const repeating = app(CONTRACTS, months('contract:5', ['2027-01-01', '2027-02-01'], 124_000, ofQuote));
+    const once = app(CONTRACTS, [item('contract:17', 746_000, '2027-02-01', ofQuote)]);
+    for (const quotes of [app(QUOTES, []), app(QUOTES, [quote])]) {
+      expect(counted(answer(quotes, repeating, invoices))).toEqual({ 'contract:5:2027-01-01': 124_000, 'contract:5:2027-02-01': 124_000 });
+      expect(counted(answer(quotes, once, invoices))).toEqual({ 'contract:17': 622_000 });
+    }
+  });
+
   it('leaves costs alone: an invoice to a customer is not a payment of a purchase contract', () => {
     const lease = app(CONTRACTS, months('contract:5', ['2027-01-01'], 124_000, { direction: 'out', ...ofQuote }));
     const invoices = app(INVOICES, [], { covers: [cover('invoice:1', contract, 124_000)] });
     expect(counted(answer(app(QUOTES, [quote]), lease, invoices))).toEqual({ 'quote:42': 746_000, 'contract:5:2027-01-01': 124_000 });
+  });
+});
+
+describe('an open invoice from before the forecast', () => {
+  const range = { from: '2027-01-10', to: '2027-12-31' };
+  it('is expected on the first day, and other payments of those days are not', () => {
+    for (const status of ['issued', 'partially_paid', 'overdue']) {
+      const open = item('invoice:31', 1_000, '2027-01-09', { status });
+      expect(inForecast(open, range)).toEqual({ ...open, date: '2027-01-10' });
+      expect(inForecast({ ...open, direction: 'out' }, range)).toBeNull();
+      expect(inForecast({ ...open, date: '2028-01-01' }, range)).toBeNull();
+      expect(inForecast({ ...open, date: '2027-02-01' }, range)).toEqual({ ...open, date: '2027-02-01' });
+    }
+    expect(inForecast(item('contract:5:2027-01-09', 1_000, '2027-01-09', { source: 'contract:5' }), range)).toBeNull();
   });
 });
 
@@ -146,6 +195,9 @@ describe('what else can come in the answers', () => {
     expect(line).toMatchObject({ rest: 560_000, replacedBy: null, covered: [{ by: 'invoice:31', title: 'INV 31', url: 'https://invoices.example.com/invoices/31', amount: 186_000 }] });
     const [paid] = lines(answer(app(QUOTES, [quote]), app(INVOICES, [], { covers })));
     expect(paid!.covered).toMatchObject([{ by: 'invoice:31', title: null, url: null }]);
+    const told = { title: '2027-0031 Asunto Oy Koivurinne', url: 'https://invoices.example.com/invoices/31' };
+    const [named] = lines(answer(app(QUOTES, [quote]), app(INVOICES, [], { covers: covers.map((c) => ({ ...c, ...told })) })));
+    expect(named!.covered).toMatchObject([{ by: 'invoice:31', ...told }]);
   });
 
   it('weights what is left of a sent quotation', () => {
