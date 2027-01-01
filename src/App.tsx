@@ -32,6 +32,7 @@ import { ReportPage } from './pages/ReportPage';
 import { ScenariosPage } from './pages/ScenariosPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignInPage } from './pages/SignInPage';
+import { ReceivedProvider } from './received';
 import { href, useRoute, type Page } from './router';
 import {
   AccessProvider,
@@ -249,6 +250,7 @@ function Shell() {
 
   return (
     <LinkedProvider enabled={access.linkedPayments} language={language} rangeKey={rangeKey}>
+    <ReceivedProvider enabled={access.receivedPayments} language={language} openingDate={openingDate}>
       <a className="skip-link" href="#main">
         {t('app.skip')}
       </a>
@@ -278,6 +280,7 @@ function Shell() {
         )}
       </main>
       <SuiteBarAnnouncer text={suite.announcement} />
+    </ReceivedProvider>
     </LinkedProvider>
   );
 }

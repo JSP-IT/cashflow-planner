@@ -15,6 +15,7 @@ import {
   type PlannedItem,
   type Scenario,
   type SharedSettings,
+  type SourceLink,
 } from '../shared.ts';
 import { addDays, formatInZone, startOfDayInZone } from './dates.ts';
 import { readPlan } from './records.ts';
@@ -161,6 +162,7 @@ export interface Plan {
   scenarios: Scenario[];
   items: PlannedItem[];
   actuals: Actual[];
+  links: SourceLink[];
 }
 
 /** The plan and its base plan's forecast, or null before anyone has opened the app (nothing to show). */
@@ -169,7 +171,7 @@ export function basePlan(db: Db): { plan: Plan; forecast: Forecast } | null {
   const plan = readPlan(db);
   const scenario = plan.scenarios.find((s) => s.id === BASE_SCENARIO_ID);
   if (!scenario) return null;
-  return { plan, forecast: buildForecast({ settings: plan.settings, items: plan.items, actuals: plan.actuals, scenario }, 'month') };
+  return { plan, forecast: buildForecast({ settings: plan.settings, items: plan.items, actuals: plan.actuals, links: plan.links, scenario }, 'month') };
 }
 
 /** The balance at the end of a day: the opening balance before the forecast starts. */

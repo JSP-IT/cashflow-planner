@@ -198,7 +198,8 @@ that move the plan to another installation. The endpoints and their answers are 
 With `SUITE_URL` its server asks the suite's dashboard, with the person's own access token, for the suite bar in the
 header (the number of unread notifications and the administrators' messages; see
 [Notifications and messages in the suite](../README.md#notifications-and-messages-in-the-suite)), and with
-`SUITE_CASHFLOW_URLS` the other apps' cashflow endpoints (below). The file contracts above work the same in both
+`SUITE_CASHFLOW_URLS` the other apps' cashflow endpoints, and with `SUITE_RECORDED_PAYMENTS_URL` the payments recorded in
+Invoicing (both below). The file contracts above work the same in both
 modes. In server mode an editor imports the files of Quotation Calculator and Expense Calculator into the shared plan.
 
 ## Expected payments from other suite apps (server mode)
@@ -291,6 +292,34 @@ and `item`. How they are used is in [One sale once](calculations.md#one-sale-onc
   the plan; an item the app no longer gives is no longer in the forecast.
 - The actual payments and their comparison with the plan, and the suite's summary, feed, agenda and notifications
   use only the plan's own payments.
+
+## Payments recorded in Invoicing (server mode)
+
+With `SUITE_RECORDED_PAYMENTS_URL` (Invoicing's internal base address) Cashflow Planner's server asks the recorded payments
+of the suite's integration contract:
+
+```
+GET /api/suite/recorded-payments?from=2026-12-01&to=2026-12-07
+Authorization: Bearer <the signed-in person's access token>
+Accept-Language: fi
+```
+
+```json
+{ "contract": 1, "app": "invoicing", "name": "Laskutus", "currency": "EUR", "more": false,
+  "items": [{ "id": "payment:0b1e7c1a-5a3c-4f0e-9a53-2f6f1f0f7f10", "source": "invoice:31", "direction": "in",
+    "date": "2026-12-04", "amount": "125.50", "title": "2026-0031 Website", "counterparty": "Example Oy",
+    "url": "https://invoices.example.com/invoices/31" }] }
+```
+
+- `from` is the plan's opening date, but at most 731 days before today, and `to` is today. Nothing is asked before the plan
+  opens, or for a viewer.
+- `id` never changes and is never used again. A payment does not change: a corrected one is removed and recorded again with a new id.
+- The fields follow the rules of the cashflow items above. A payment that breaks one is left out. Then, and with `more`
+  `true`, a payment that is missing from the answer is not taken to have been removed.
+- Another currency than the plan's, 401, 403, 404, 405, a time-out (5 seconds) and an answer of the wrong shape are told on the
+  Actuals page. Nothing is offered then. The last answer is not kept in the database.
+- A person decides what each payment is in the plan. The rules are in
+  [Payments recorded in Invoicing](calculations.md#payments-recorded-in-invoicing).
 
 ## Versioning
 

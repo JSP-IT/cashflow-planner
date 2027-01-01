@@ -4,6 +4,7 @@ import { localIsoDate } from '../domain/dates';
 import type { Granularity } from '../domain/types';
 import { BalanceChart, FlowChart } from '../components/Charts';
 import { FlowName } from '../components/LinkedPayments';
+import { ReceivedNotice } from '../components/ReceivedPayments';
 import { BalanceWarning, Disclaimer, GranularityToggle, ScenarioSelect, StatusBadge } from '../components/ui';
 import { useActiveScenario, useForecast, useMoney, useToday } from '../hooks';
 import { useI18n } from '../i18n';
@@ -41,6 +42,7 @@ export function ForecastPage() {
       </div>
       <p className="muted intro">{t('forecast.intro', { from: formatDate(forecast.start, language), to: formatDate(forecast.end, language) })}</p>
       <BalanceWarning forecast={forecast} />
+      <ReceivedNotice />
       <section className="card">
         <BalanceChart
           title={t('overview.balanceChart')}

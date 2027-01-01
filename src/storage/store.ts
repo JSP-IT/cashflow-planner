@@ -13,6 +13,7 @@ import {
   type AppData,
   type Category,
   type Language,
+  type PaymentRef,
   type PlannedItem,
   type Scenario,
   type Settings,
@@ -384,6 +385,32 @@ export class AppStore {
     const record = existing ? touched(chosen) : chosen;
     this.commit({ ...this.data, links: existing ? this.data.links.map((l) => (l.id === record.id ? record : l)) : [...this.data.links, record] }, { put: { links: [record] } });
     return record;
+  }
+
+  /**
+   * Takes payments that another app has recorded into the plan, all in one change: new actual payments, entries that are
+   * the same money as a payment (`same`), and the ids of payments that are left out of the plan.
+   */
+  recordPayments(app: string, added: readonly Actual[], same: readonly { id: string; payment: PaymentRef }[], leftOut: readonly string[]): void {
+    if (added.length + same.length + leftOut.length === 0) return;
+    if (this.data.actuals.length + added.length > LIMITS.actuals) throw new LimitError('actuals');
+    const now = nowIso();
+    const changed = new Map<string, Actual>();
+    for (const { id, payment } of same) {
+      const entry = this.data.actuals.find((a) => a.id === id);
+      if (entry) changed.set(id, touched({ ...entry, payment }, now));
+    }
+    const links = new Map(this.data.links.map((l) => [l.id, l]));
+    const chosen: SourceLink[] = leftOut.map((source) => {
+      const existing = this.data.links.find((l) => l.app === app && l.source === source);
+      return existing ? touched({ ...existing, excluded: true }, now) : { ...newSourceLink(app, source), excluded: true };
+    });
+    for (const link of chosen) links.set(link.id, link);
+    if (links.size > LIMITS.links) throw new LimitError('links');
+    this.commit(
+      { ...this.data, actuals: [...this.data.actuals.map((a) => changed.get(a.id) ?? a), ...added], links: [...links.values()] },
+      { put: { actuals: [...changed.values(), ...added], links: chosen } },
+    );
   }
 
   // Everything

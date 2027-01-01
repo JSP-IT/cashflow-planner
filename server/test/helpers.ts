@@ -6,7 +6,7 @@ import { openDatabase, type Db } from '../src/db/database.ts';
 import { CSRF_HEADER, CSRF_VALUE } from '../src/http.ts';
 import { SESSION_COOKIE } from '../src/auth/sessions.ts';
 import { OIDC_COOKIE } from '../src/routes/sso.ts';
-import { person, type Claims, type FakeProvider } from './oidc-provider.ts';
+import { person, type Claims, type FakeProvider, type IssuedTokens } from './oidc-provider.ts';
 
 export const CLIENT_ID = 'cashflow-planner';
 export const PUBLIC_URL = 'https://cashflow.example.test';
@@ -78,7 +78,7 @@ export class Client {
 }
 
 /** The browser's side of the authorization code flow, with an ID token made from `claims`. */
-export async function signIn(t: TestApp, provider: FakeProvider, claims: Claims | ((nonce: string) => Promise<string>), opts: { lang?: string; next?: string; chosen?: string } = {}) {
+export async function signIn(t: TestApp, provider: FakeProvider, claims: Claims | ((nonce: string) => Promise<string>), opts: { lang?: string; next?: string; chosen?: string; tokens?: IssuedTokens } = {}) {
   const start = await t.app.inject({ method: 'GET', url: `/auth/oidc/login?next=${encodeURIComponent(opts.next ?? '/#/forecast')}${opts.chosen === undefined ? '' : `&lang=${opts.chosen}`}` });
   expect(start.statusCode, start.body).toBe(303);
   const auth = new URL(String(start.headers.location));
@@ -86,7 +86,7 @@ export async function signIn(t: TestApp, provider: FakeProvider, claims: Claims 
   const q = auth.searchParams;
   const idToken = typeof claims === 'function' ? await claims(q.get('nonce')!) : await provider.sign({ ...claims, nonce: q.get('nonce') });
   const code = `code-${Math.random()}`;
-  provider.expectCode(code, idToken, q.get('code_challenge')!);
+  provider.expectCode(code, idToken, q.get('code_challenge')!, opts.tokens);
   const callback = await t.app.inject({
     method: 'GET',
     url: `/auth/oidc/callback?code=${code}&state=${encodeURIComponent(q.get('state')!)}`,

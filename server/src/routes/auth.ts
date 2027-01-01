@@ -39,6 +39,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       suiteBar: ctx.suiteBar !== null,
       // The other apps' expected payments may be shown: SUITE_CASHFLOW_URLS is set. The page then asks /api/linked-payments.
       linkedPayments: ctx.suiteCashflow !== null,
+      // The payments recorded in Invoicing may be offered: SUITE_RECORDED_PAYMENTS_URL is set. The page then asks /api/received-payments.
+      receivedPayments: ctx.receivedPayments !== null,
       ssoAuto,
       signedOut,
     };

@@ -32,9 +32,9 @@ export function usePlanItems(): PlannedItem[] {
 
 export function useForecast(scenario: Scenario, granularity: Granularity): Forecast {
   const { data } = useStoreState();
-  const { settings, actuals } = data;
+  const { settings, actuals, links } = data;
   const items = usePlanItems();
-  return useMemo(() => buildForecast({ settings, items, actuals, scenario }, granularity), [settings, items, actuals, scenario, granularity]);
+  return useMemo(() => buildForecast({ settings, items, actuals, scenario, links }, granularity), [settings, items, actuals, scenario, links, granularity]);
 }
 
 /** Formats cents in the plan's currency and the interface language. */

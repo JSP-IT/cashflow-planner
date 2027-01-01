@@ -85,7 +85,7 @@ async function filled(): Promise<TestApp> {
   const rent = newPlannedItem({ name: 'Office rent', direction: 'out', amount: 150_000, date: '2026-12-05', categoryId: 'premises', recurrence: { frequency: 'monthly', interval: 1, until: '', count: 0, weekend: 'previous' } });
   const bonus = newPlannedItem({ name: 'Winter bonus', direction: 'out', amount: 300_000, date: '2027-01-20', scenarioId: scenario.id, categoryId: 'salaries' });
   const now = new Date().toISOString();
-  const paid: Actual = { id: 'paid-1', version: 1, createdAt: now, updatedAt: now, date: '2026-12-01', name: 'Office rent', direction: 'out', amount: 150_000, categoryId: 'premises', notes: 'Paid early', source: 'csv', sourceRef: 'row 12' };
+  const paid: Actual = { id: 'paid-1', version: 1, createdAt: now, updatedAt: now, date: '2026-12-01', name: 'Office rent', direction: 'out', amount: 150_000, categoryId: 'premises', notes: 'Paid early', source: 'csv', sourceRef: 'row 12', payment: { app: 'invoicing', id: 'payment:7', source: 'invoice:3', date: '2026-12-01' } };
   const settings = { ...data.settings, companyName: 'Example Ltd', openingBalance: 2_500_000, minimumBalance: 500_000, actualsThrough: '2026-12-01', version: 2 };
   // The plan's choice for a sent quotation of Quotation Calculator.
   const link: SourceLink = { id: 'link-1', version: 1, createdAt: now, updatedAt: now, app: 'quotation-calculator', source: 'quotation:17', excluded: false, probability: 60 };

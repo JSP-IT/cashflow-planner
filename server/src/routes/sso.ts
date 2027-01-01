@@ -174,8 +174,8 @@ export async function registerSsoRoutes(app: FastifyInstance, ctx: AppContext): 
       return errorPage(req, reply, 403, link.reason, pending.lang, cookies);
     }
     // The person's own tokens are kept (encrypted, server-side) only when the app calls the dashboard (SUITE_URL) or
-    // the other apps (SUITE_CASHFLOW_URLS).
-    const keep = (ctx.suiteBar !== null || ctx.suiteCashflow !== null) && result.tokens.accessToken !== '';
+    // the other apps (SUITE_CASHFLOW_URLS, SUITE_RECORDED_PAYMENTS_URL).
+    const keep = (ctx.suiteBar !== null || ctx.suiteCashflow !== null || ctx.receivedPayments !== null) && result.tokens.accessToken !== '';
     const token = createSession(ctx.db, link.userId, policy, ctx.now(), result.idToken, keep ? result.tokens : null);
     // The browser sends the SameSite=Strict session cookie from the next same-site request on, which is the web
     // client's first API call after this redirect.

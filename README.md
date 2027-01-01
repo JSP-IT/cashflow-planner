@@ -88,6 +88,9 @@ together: import the fixed expenses from Expense Calculator and add the timing o
   Calculator and the recurring payments of Contract Reminder's contracts appear in the forecast as read-only lines,
   linked back to their records; leave a record out, or give a sent quotation a win probability to count that share of
   it. A sale that goes from a quotation to a contract and to invoices is counted once. See [Expected payments from other apps](#expected-payments-from-other-apps).
+- **Payments recorded in Invoicing (server mode, optional):** they are offered as actual payments, each once. A person
+  chooses whether a payment is new or the same money as an entry from the bank statement. See
+  [Payments recorded in Invoicing](#payments-recorded-in-invoicing).
 
 ## Screenshots
 
@@ -244,6 +247,7 @@ Every integration is optional. Files work in both modes; the direct connections 
 | Quotation Calculator | [Export file](#quotation-calculator-and-expense-calculator) (JSON) | **In:** accepted and, if you want, sent quotations as expected income | None; works also in local mode |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Recurring payments in the forecast](#expected-payments-from-other-apps) | **In:** the payments of contracts, as income or costs, with a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Contract Reminder |
 | [Invoicing](https://github.com/JSP-IT/invoicing) | [Open invoices in the forecast](#expected-payments-from-other-apps) | **In:** the open amounts of issued invoices with a link, and which quotation or contract each invoice is about | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Invoicing |
+| Invoicing | [Recorded payments as actual payments](#payments-recorded-in-invoicing) | **In:** the payments recorded on invoices: day, amount, invoice, customer and a link. Nothing is added before a person chooses | Server mode, `SUITE_RECORDED_PAYMENTS_URL`, the `editor` role here and a role in Invoicing |
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | [CSV file](#importing-from-expense-calculator) | **In:** fixed expenses as recurring payments. **Out:** recurring payments as fixed expenses | None; works also in local mode |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Payments and balance warnings by day | **Out:** payments due, expected income and warnings | Server mode; `SUITE_AGENDA_URLS` in those apps, nothing here |
 | [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
@@ -255,6 +259,9 @@ Every integration is optional. Files work in both modes; the direct connections 
   counted without typing anything.
 - **Contract Reminder:** the office lease and the monthly fee of a maintenance contract come to the forecast from the
   contracts, so they are not entered twice.
+- **Invoicing:** a customer pays an invoice and the payment is recorded in Invoicing. The invoice is no longer expected,
+  and the payment is offered on the Actuals page. When the bank statement already brought the same money, the two are
+  joined, so it is counted once.
 - **Expense Calculator:** work out the fixed costs there, export them as CSV, and import the file under **Plan → From
   Expense Calculator**. When the rent rises, a new file updates the same payment.
 - **Business Calendar:** the tax payment of the 12th is on the same calendar as the other deadlines.
@@ -492,6 +499,7 @@ All settings are environment variables. None is needed in local mode.
 | `SUITE_URL` | – | Address of the Business Suite dashboard, linked from the app's header. In server mode it also turns on the suite's bell and messages in the header (see [Notifications and messages in the suite](#notifications-and-messages-in-the-suite)). |
 | `SUITE_INTERNAL_URL` | `SUITE_URL` | Address at which the server itself reaches the dashboard, for example `http://portal:8080` inside the suite's network. `http` or `https`. Used only with `SUITE_URL` in server mode. |
 | `SUITE_CASHFLOW_URLS` | – | Comma-separated base addresses of the other suite apps whose expected payments the forecast shows, as the server reaches them, for example `http://quotes:8080,http://contracts:8080`. `http` or `https`, at most 20. Used only in server mode. See [Expected payments from other apps](#expected-payments-from-other-apps). |
+| `SUITE_RECORDED_PAYMENTS_URL` | – | Base address of Invoicing as the server reaches it, for example `http://invoices:8080`: the payments recorded there are offered as actual payments. `http` or `https`. Used only in server mode. See [Payments recorded in Invoicing](#payments-recorded-in-invoicing). |
 | `DATABASE_PATH` | `/data/cashflow-planner.db` | The SQLite database, created on first start. Not used in local mode. |
 | `COOKIE_SECURE` | `true` in the image | Mark the session cookie `Secure`. Set to `false` only when people use the app over plain HTTP on another address than `localhost`. |
 | `SESSION_IDLE_MINUTES` | `480` | Sign out after this much inactivity. |
@@ -583,7 +591,8 @@ everyone.
 
 All of them accept only the provider's signed access tokens whose audience includes the app's client, and need a
 role in the app; the person is linked like at sign-in. Cashflow Planner calls the dashboard for the suite bar, and
-with `SUITE_CASHFLOW_URLS` the other apps' cashflow endpoints, both with the person's own token (see below). See the
+with `SUITE_CASHFLOW_URLS` the other apps' cashflow endpoints and with `SUITE_RECORDED_PAYMENTS_URL` the payments recorded
+in Invoicing, all with the person's own token (see below). See the
 suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md).
 
@@ -669,7 +678,7 @@ Suite's compose file:
   does not vanish when the actual payments are recorded over its day: it is expected on the first day after them.
 - **How it is asked:** the page asks its own server (`GET /api/linked-payments`), and the server asks every app in
   parallel with the signed-in person's own access token (the same tokens as the suite bar, kept only with
-  `SUITE_URL` or `SUITE_CASHFLOW_URLS`), so each person sees only the records they may see in that app. It waits at
+  `SUITE_URL`, `SUITE_CASHFLOW_URLS` or `SUITE_RECORDED_PAYMENTS_URL`), so each person sees only the records they may see in that app. It waits at
   most 5 seconds per app and asks an app again for a person after 5 minutes, or when the person refreshes (at most
   every 10 seconds). The page asks when the app is opened or shown again and when the plan's dates change.
 - **When an app is down or slow,** the other apps' payments still show. The payments the app gave the person last
@@ -683,6 +692,31 @@ Suite's compose file:
   internal one, or for a JSP-IT app its host name next to this app's public address). Texts are shown as plain text.
 - Without `SUITE_CASHFLOW_URLS`, in local mode or without single sign-on, there is no section and no line from other
   apps, and nothing is asked.
+
+#### Payments recorded in Invoicing
+
+With `SUITE_RECORDED_PAYMENTS_URL` in server mode, the Actuals page shows the payments that have been recorded on invoices
+in Invoicing since the plan's opening date. A paid invoice is no longer expected money, so its payment is needed in the
+plan: otherwise the forecast is too low by that amount. The overview and the forecast tell when payments wait.
+
+- **A person chooses,** because the same money may already be there from a bank statement or entered by hand. For each
+  payment: *Add as an actual payment*, *Same as* an entry of the plan, or *Do not add*. Nothing changes before *Save
+  choices*.
+- **The same money:** an entry with the same amount and direction at most seven days from the payment is offered, and the
+  nearest one is chosen in advance. The entry stays as it is and remembers the payment. An entry can be joined to one
+  payment only.
+- **Each payment once.** When two people save the same payment at the same time, the later one is refused and sees
+  the plan as it is now. A payment that was not added is under *Not added*, where it can be chosen again.
+- **When a payment is removed in Invoicing,** the page tells which entry was of it: delete the entry, or keep it as your
+  own. A corrected payment is a removed one and a new one.
+- **In the forecast,** an entry that is a payment of an invoice counts on its day also when the actual payments have been recorded only
+  through an earlier day. When the invoice has been left out of the forecast on the Plan page, its payments are left out too.
+- **Who sees it:** editors and administrators, each with their own rights in Invoicing. Viewers see the entries in the plan.
+- **When Invoicing does not answer,** the page says so, nothing is offered or told to be removed, and actual payments can
+  be added as before. At most 2,000 payments of the last 731 days are asked; with more, removed ones cannot be told.
+
+The server asks `GET /api/suite/recorded-payments?from=&to=` of Invoicing with the person's own token, waits at most 5
+seconds, and keeps the answer in memory for 5 minutes (*Refresh* asks again, at most every 10 seconds).
 
 #### Example data
 
@@ -784,6 +818,7 @@ The web page uses a small JSON API; every request needs the session cookie, and 
 | `POST /api/suite-bar/messages/<id>/dismiss` | viewer | Dismisses a suite message at the dashboard; always 204 |
 | `PUT /api/suite-bar/language` with `{language}` | viewer | Tells the suite the language (`fi` or `en`) the person chose in the app |
 | `GET /api/linked-payments` | viewer | The other apps' expected payments for the plan's days (`range`, `signIn`, and per app `app`, `name`, `state`, `currency`, `fetchedAt`, `stale`, `items` in cents, and `covers` when the app gives them); `?refresh=1` asks the apps now. 404 without `SUITE_CASHFLOW_URLS`. |
+| `GET /api/received-payments` | editor | The payments recorded in Invoicing from the plan's opening date to today (`state`, `app`, `name`, `currency`, `range`, `partial`, `payments` in cents); `?refresh=1` asks it now. 404 without `SUITE_RECORDED_PAYMENTS_URL`. |
 | `GET /healthz` | – | Health check |
 
 Every record is validated with the same code as backups and CSV imports in the web page. The suite endpoints
@@ -856,14 +891,14 @@ replaces it, and the suite import is all or nothing, so both can be repeated saf
 
 | Area | In Cashflow Planner | Tests |
 |---|---|---|
-| 1. Independent deployment | Local mode: a static site with its own data store (IndexedDB in each browser), no settings, no other app or service needed. Server mode: its own SQLite database, its own host name and cookies (`cfp_`), secrets also from files (`OIDC_CLIENT_SECRET_FILE`); it calls other apps only through the suite's documented endpoints (the suite bar, and the cashflow endpoints of `SUITE_CASHFLOW_URLS`), and works fully without `SUITE_URL` or `SUITE_CASHFLOW_URLS` and when those apps are down. Other apps' files only through the documented contracts in [docs/integrations.md](docs/integrations.md). A `linux/amd64` and `linux/arm64` image with OCI labels, a release archive for any static web server, and running without a container (`npm start`). | The Docker smoke tests of both modes and the arm64 build in CI; `server/test/sso.test.ts`: *configuration and modes*; `e2e`: *keeps working offline after the first visit* |
+| 1. Independent deployment | Local mode: a static site with its own data store (IndexedDB in each browser), no settings, no other app or service needed. Server mode: its own SQLite database, its own host name and cookies (`cfp_`), secrets also from files (`OIDC_CLIENT_SECRET_FILE`); it calls other apps only through the suite's documented endpoints (the suite bar, the cashflow endpoints of `SUITE_CASHFLOW_URLS`, and the recorded payments of `SUITE_RECORDED_PAYMENTS_URL`), and works fully without `SUITE_URL` or `SUITE_CASHFLOW_URLS` and when those apps are down. Other apps' files only through the documented contracts in [docs/integrations.md](docs/integrations.md). A `linux/amd64` and `linux/arm64` image with OCI labels, a release archive for any static web server, and running without a container (`npm start`). | The Docker smoke tests of both modes and the arm64 build in CI; `server/test/sso.test.ts`: *configuration and modes*; `e2e`: *keeps working offline after the first visit* |
 | 3. Identifiers | App id `cashflow-planner`; every record has a random UUID and a version; backups and the suite export keep the ids. There is no installation id yet. | `test/storage.test.ts`: *round-trips all data exactly*, *stores changes and increases the version of changed records*, and the duplicate id case of *refuses %s*; `server/test/data.test.ts`: *refuses a change based on an older version* |
 | 4. OpenID Connect (server mode) | The Business Suite contract: sign-in with the code flow, PKCE, `state` and `nonce`; linking by subject or verified email; the client roles `viewer`, `editor` and `admin`; sign-out at the provider with a loop guard; the settings names `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `PUBLIC_URL`, `SUITE_URL`. Any standard provider. Without `OIDC_ISSUER` the app is exactly the local-mode app. Tokens are never logged or sent to the browser. | `server/test/sso.test.ts` (with a stand-in provider: *runs the code flow with PKCE, state and nonce and starts a session*, *refuses a wrong, missing or reused state and invalid ID tokens*, *links by subject, by verified email or creates a user*, *goes straight to single sign-on, at most once a minute (loop guard)*, *is local mode without OIDC_ISSUER*); `test/server-mode.test.tsx`; `e2e/server.spec.ts` |
 | 7. Data import and export | The whole plan as a JSON backup (`format` `cashflow-planner-backup`, `formatVersion` 1, also written as `version`; see [docs/backup-format.md](docs/backup-format.md)), checked completely before anything is replaced; a newer format version is refused. In server mode administrators export the organisation's plan as `cashflow-planner-suite-export` version 1 and import it into an empty installation, all or nothing; a round trip gives the same document apart from `exportedAt`. CSV in each language's convention, with a byte order mark; the printed report for reading only. | `test/storage.test.ts` (*backups*: the round trip, every refused case, *writes the format version as formatVersion and version, and reads either*, *leaves the stored data unchanged when a backup is refused*), `test/csv.test.ts`, `test/samples.test.ts`; `server/test/suite-export.test.ts` (*round-trips: an import into another installation exports the same document*, *refuses an app with its own plan, and invalid or unsupported documents, before writing anything*); `server/test/data.test.ts`: *lets administrators restore a backup (moving a plan from a browser), all or nothing*; `e2e`: *exports a backup and restores it after deleting everything* |
 | 8. Finnish and English | Every page, message, CSV heading, the report and the suite's summary, feed and agenda texts in both languages; the page's `lang` follows the language. Money and percentages are formatted with the browser's locale data (`Intl.NumberFormat`): `1 234,50 €`, `€1,234.50`. Dates and month names are spelled out by the app, so every browser shows the same text. APIs use whole cents and `YYYY-MM-DD` dates. | `test/i18n.test.ts` (the same keys and placeholders in both languages), `test/money.test.ts` (*formatting*), `test/app.test.tsx`: *switches the language and keeps it*; `server/test/suite.test.ts`: *in both languages*; `e2e`: the accessibility checks in `en-GB` and `fi-FI` |
 | 9. Accessibility and user interface | The standard's target is WCAG 2.2 AA, in light and dark, in both modes; keyboard operation of every page and chart, with a table view of each chart. | `e2e`: *has no accessibility violations* (axe-core with the WCAG 2.0 and 2.1 A and AA rules and the WCAG 2.2 AA rules, on every page, in both themes and languages) and *has no accessibility violations in server mode* (as an administrator, as a viewer and signed out), *works with the keyboard*; `test/app.test.tsx`: *moves between the periods of a chart with the keyboard* |
 | 10. Security, privacy and tenant isolation | Local mode: one plan per browser, nothing sent anywhere. Server mode: one organisation per installation, roles checked on every request, `HttpOnly` `SameSite=Strict` session cookies, the `X-Requested-With` header against CSRF, `Cache-Control: no-store` on the API, only the name, email address and role of each person. Both: no third-party requests, a strict Content-Security-Policy and security headers; backups, changes and CSV files are untrusted input: every field is checked, and CSV cells that a spreadsheet would run as a formula are protected. | `test/storage.test.ts`: *refuses %s*; `test/csv.test.ts`: *protects against spreadsheet formulas*; `server/test/data.test.ts`: *lets editors and administrators change the plan, but not viewers or anyone without a session*, *checks every record as the backup restore does*; the CI checks that the build has no inline scripts or styles, and the security headers in the Docker smoke test |
-| Business Suite contract (server mode) | `GET /api/suite/summary`, `/feed`, `/agenda`, `GET`/`POST`/`DELETE /api/suite/demo`, `GET /api/suite/export`, `GET`/`POST /api/suite/import`, with the person's own access token. As a caller: the cashflow endpoint of the apps in `SUITE_CASHFLOW_URLS`, with the person's own token. | `server/test/suite.test.ts`, `server/test/demo.test.ts`, `server/test/suite-export.test.ts`, `server/test/suite-cashflow.test.ts` (stand-in apps: several apps, one down, 401, 403, 404, 405, untrusted answers); `test/linked.test.tsx`; `e2e/server.spec.ts`: *shows the expected payments of other apps*; the suite's end-to-end check |
+| Business Suite contract (server mode) | `GET /api/suite/summary`, `/feed`, `/agenda`, `GET`/`POST`/`DELETE /api/suite/demo`, `GET /api/suite/export`, `GET`/`POST /api/suite/import`, with the person's own access token. As a caller: the cashflow endpoint of the apps in `SUITE_CASHFLOW_URLS` and the recorded payments of Invoicing (`SUITE_RECORDED_PAYMENTS_URL`), with the person's own token. | `server/test/suite.test.ts`, `server/test/demo.test.ts`, `server/test/suite-export.test.ts`, `server/test/suite-cashflow.test.ts` (stand-in apps: several apps, one down, 401, 403, 404, 405, untrusted answers); `test/linked.test.tsx`; `e2e/server.spec.ts`: *shows the expected payments of other apps*; the suite's end-to-end check |
 
 The automated accessibility check is not an audit. In server mode Cashflow Planner is tested together with 
 Business Suite by the suite's end-to-end check (sign-in through the suite's Keycloak, the dashboard's summary, example

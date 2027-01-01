@@ -12,10 +12,12 @@ import { fillSessionSids, resolveSession, SESSION_COOKIE } from './auth/sessions
 import { CSRF_HEADER, CSRF_VALUE, HttpError, parseCookies, type AppContext } from './http.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerDataRoutes } from './routes/data.ts';
+import { registerReceivedPaymentsRoutes } from './routes/received-payments.ts';
 import { registerSsoRoutes } from './routes/sso.ts';
 import { registerSuiteBarRoutes } from './routes/suite-bar.ts';
 import { registerSuiteCashflowRoutes } from './routes/suite-cashflow.ts';
 import { registerRateLimit } from './rate-limit.ts';
+import { ReceivedPayments } from './services/received-payments.ts';
 import { RecordStore } from './services/records.ts';
 import { SuiteBar } from './services/suite-bar.ts';
 import { SuiteCalls } from './services/suite-calls.ts';
@@ -105,15 +107,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const db = deps.db!;
     const oidc = new OidcClient(config.oidc!);
     fillSessionSids(db);
-    // The suite bar calls the dashboard (SUITE_URL), and the forecast the other apps (SUITE_CASHFLOW_URLS), with the
-    // person's own token (single sign-on is on in server mode). Only then are the tokens kept with the session. One
-    // SuiteCalls for both, so that a session's token is refreshed once at a time.
+    // The suite bar calls the dashboard (SUITE_URL), the forecast the other apps (SUITE_CASHFLOW_URLS) and the actual
+    // payments Invoicing (SUITE_RECORDED_PAYMENTS_URL), with the person's own token (single sign-on is on in server
+    // mode). Only then are the tokens kept with the session. One SuiteCalls for all, so that a session's token is refreshed once at a time.
     const calls =
-      (config.suiteUrl && config.suiteInternalUrl) || config.suiteCashflowUrls.length > 0 ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
+      (config.suiteUrl && config.suiteInternalUrl) || config.suiteCashflowUrls.length > 0 || config.suiteRecordedPaymentsUrl ? new SuiteCalls({ db, oidc, now, fetch: deps.fetch }) : null;
     const suiteBar =
       calls && config.suiteUrl && config.suiteInternalUrl ? new SuiteBar({ calls, url: config.suiteInternalUrl, suiteUrl: config.suiteUrl, now }) : null;
     const suiteCashflow =
       calls && config.suiteCashflowUrls.length > 0 ? new SuiteCashflow({ db, calls, urls: config.suiteCashflowUrls, publicUrl: config.publicUrl, now }) : null;
+    const receivedPayments =
+      calls && config.suiteRecordedPaymentsUrl ? new ReceivedPayments({ calls, url: config.suiteRecordedPaymentsUrl, publicUrl: config.publicUrl, now }) : null;
     const ctx: AppContext = {
       config,
       db,
@@ -123,6 +127,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       records: new RecordStore(db, now),
       suiteBar,
       suiteCashflow,
+      receivedPayments,
     };
     const policy = { idleMinutes: config.sessionIdleMinutes, maxHours: config.sessionMaxHours };
 
@@ -152,6 +157,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await registerDataRoutes(app, ctx);
     await registerSuiteBarRoutes(app, ctx);
     await registerSuiteCashflowRoutes(app, ctx);
+    await registerReceivedPaymentsRoutes(app, ctx);
   }
 
   app.all('/api/*', async () => {

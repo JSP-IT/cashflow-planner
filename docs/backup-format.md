@@ -106,6 +106,17 @@ At most 2,000.
 `date`, `name`, `direction`, `amount`, `categoryId`, `notes`, `source` and `sourceRef`, with the same rules as
 planned payments. At most 20,000.
 
+An entry that is a payment recorded in another Business Suite app (since 0.8.0, see
+[calculations.md](calculations.md#payments-recorded-in-invoicing)) has `payment` too, and its `source` is `suite` when it was
+added from there. Versions before 0.8.0 ignore `payment`, but refuse a backup with the source `suite`.
+
+| Field of `payment` | Contents |
+|---|---|
+| `app` | The other app's id, as in `links[]` (`invoicing`). |
+| `id` | The payment in that app, 1–80 letters, digits, `_`, `.`, `:` or `-`. At most one entry per `app` and `id`. |
+| `source` | The record that was paid, in the same form (`invoice:31`). |
+| `date` | The day of the payment there. The entry's own `date` can differ. |
+
 ### `links[]` (choices for the records of other apps)
 
 Since 0.5.0. In server mode the forecast can show the expected payments of other Business Suite apps (see
@@ -116,7 +127,7 @@ not part of the plan; only what the people of the plan chose for a record is:
 |---|---|
 | `app` | The other app's id, 1–40 lowercase letters, digits or `-` (`quotation-calculator`). |
 | `source` | The record in that app, 1–80 letters, digits, `_`, `.`, `:` or `-` (`quote:41`, `contract:17`). |
-| `excluded` | `true` when the record is left out of the forecast. |
+| `excluded` | `true` when the record is left out of the forecast. When `source` is a payment (`payment:…`): it was chosen not to be added to the actual payments. |
 | `probability` | The win probability set for a sent quotation, a whole number 0–100, or `null` for none. |
 | `countInFull` | `true` when the record is counted in full although invoices, or a contract made from it, have its money (see [calculations.md](calculations.md#one-sale-once)). Missing when it is not chosen; `false` is read as missing. Since 0.7.0; older versions ignore it. |
 

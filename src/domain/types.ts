@@ -22,8 +22,11 @@ export type Frequency = (typeof FREQUENCIES)[number];
 export const WEEKEND_RULES = ['none', 'previous', 'next'] as const;
 export type WeekendRule = (typeof WEEKEND_RULES)[number];
 
-/** Where a record came from. Imports remember the source's own reference so the same thing is not imported twice. */
-export const SOURCES = ['manual', 'csv', 'expense-calculator', 'quotation-calculator', 'sample'] as const;
+/**
+ * Where a record came from. Imports remember the source's own reference so the same thing is not imported twice. 'suite':
+ * an actual payment that another Business Suite app told of.
+ */
+export const SOURCES = ['manual', 'csv', 'expense-calculator', 'quotation-calculator', 'suite', 'sample'] as const;
 export type Source = (typeof SOURCES)[number];
 
 export const GRANULARITIES = ['month', 'week'] as const;
@@ -68,6 +71,14 @@ export interface PlannedItem extends RecordMeta {
   sourceRef: string;
 }
 
+/** A payment that was recorded in another Business Suite app: its id there, the record it was for (an invoice) and its day. */
+export interface PaymentRef {
+  app: string;
+  id: string;
+  source: string;
+  date: string;
+}
+
 /** A payment that has actually happened, for comparing actuals with the forecast. */
 export interface Actual extends RecordMeta {
   date: string;
@@ -78,6 +89,8 @@ export interface Actual extends RecordMeta {
   notes: string;
   source: Source;
   sourceRef: string;
+  /** The payment of another app that this is, also when it was entered by hand or came from a bank statement. One each. */
+  payment?: PaymentRef;
 }
 
 export interface Category extends RecordMeta {
