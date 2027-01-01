@@ -116,6 +116,8 @@ together: import the fixed expenses from Expense Calculator and add the timing o
 | After signing out: single sign-on only, no password | The same in the dark theme |
 | ![Expected payments from other apps](docs/screenshots/server-linked.png) | ![Expected payments from other apps, dark](docs/screenshots/server-linked-dark.png) |
 | Server mode: quotations and contracts from other suite apps, with a win probability for a sent quotation | The same in the dark theme |
+| ![Payments recorded in Invoicing, each with a choice of what it is in the plan](docs/screenshots/received-payments.png) | |
+| Server mode: payments recorded in Invoicing become actual payments when a person has chosen what each of them is | |
 
 On a phone:
 
