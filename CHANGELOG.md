@@ -6,9 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
 ### Added
 
-- In server mode, the expected payments of **Invoicing** (when it is released) can be in the forecast. A sale is then counted
+- In server mode, the expected payments of **Invoicing** can be in the forecast. A sale is then counted
   once while it goes from a quotation to a contract, to invoices and to their payment: what is on an invoice is no longer
   expected of the quotation or the contract, and a contract takes the place of the quotation it was made from. This
   happens only when the apps tell by id what a record was made from; nothing is guessed from names or amounts. The
@@ -292,7 +294,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.2...v0.5.3

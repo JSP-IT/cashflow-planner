@@ -138,7 +138,7 @@ docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-plan
 Without any settings the container runs in local mode; for a shared plan with single sign-on see
 [Server mode](#server-mode).
 
-**From a release:** download `cashflow-planner-v0.6.0.zip` from the
+**From a release:** download `cashflow-planner-v0.7.0.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -243,7 +243,7 @@ Every integration is optional. Files work in both modes; the direct connections 
 | [Quotation Calculator](https://github.com/JSP-IT/quotation-calculator) | [Expected income in the forecast](#expected-payments-from-other-apps) | **In:** the expected payments of sent and accepted quotations: title, status, dates, amounts and a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Quotation Calculator |
 | Quotation Calculator | [Export file](#quotation-calculator-and-expense-calculator) (JSON) | **In:** accepted and, if you want, sent quotations as expected income | None; works also in local mode |
 | [Contract Reminder](https://github.com/JSP-IT/contract-reminder) | [Recurring payments in the forecast](#expected-payments-from-other-apps) | **In:** the payments of contracts, as income or costs, with a link | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Contract Reminder |
-| Invoicing (not released yet) | [Open invoices in the forecast](#expected-payments-from-other-apps) | **In:** the open amounts of issued invoices with a link, and which quotation or contract each invoice is about | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Invoicing |
+| [Invoicing](https://github.com/JSP-IT/invoicing) | [Open invoices in the forecast](#expected-payments-from-other-apps) | **In:** the open amounts of issued invoices with a link, and which quotation or contract each invoice is about | Server mode, `SUITE_CASHFLOW_URLS`, and a role in Invoicing |
 | [Expense Calculator](https://github.com/JSP-IT/expense-calculator) | [CSV file](#importing-from-expense-calculator) | **In:** fixed expenses as recurring payments. **Out:** recurring payments as fixed expenses | None; works also in local mode |
 | [Business Calendar](https://github.com/JSP-IT/business-calendar), [Meeting Minutes](https://github.com/JSP-IT/meeting-minutes) | Payments and balance warnings by day | **Out:** payments due, expected income and warnings | Server mode; `SUITE_AGENDA_URLS` in those apps, nothing here |
 | [Business Suite](https://github.com/JSP-IT/jsp-business-suite) dashboard | [Figures, the day's payments and warnings](#business-suite-dashboard) | **Out:** cash today, the lowest balance, the payments of the coming days, and a notification when cash runs short | Single sign-on of the suite |
@@ -631,7 +631,7 @@ With `SUITE_CASHFLOW_URLS` in server mode, the forecast also shows the money tha
 and accepted quotations of Quotation Calculator as income, and the recurring payments of Contract Reminder's
 contracts as income or costs (suite issues #36 and #37). Any app that offers the suite's cashflow endpoint
 (`GET /api/suite/cashflow?from=&to=`) can be listed; there is nothing specific to the two apps. Invoicing's open invoices
-come the same way when it is released: add its address then. In Business
+come the same way: add its address. In Business
 Suite's compose file:
 
 ```yaml

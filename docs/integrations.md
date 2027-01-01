@@ -212,8 +212,8 @@ Accept-Language: fi
 ```
 
 Any app that offers the endpoint can be listed; Quotation Calculator (sent and accepted quotations, suite issue #36)
-and Contract Reminder (the recurring payments of contracts, #37) are the first, and Invoicing (issued invoices) follows when it
-is released. The README describes what people see:
+and Contract Reminder (the recurring payments of contracts, #37) are the first, and Invoicing (issued invoices)
+is the third. The README describes what people see:
 [Expected payments from other apps](../README.md#expected-payments-from-other-apps).
 
 ### What Cashflow Planner asks
