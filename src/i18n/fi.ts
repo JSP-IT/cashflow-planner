@@ -506,7 +506,7 @@ export const fi: Record<MessageKey, string> = {
 
   'quotation.title': 'Tuo Tarjouslaskurista',
   'quotation.help':
-    'Tarjouslaskurin pääkäyttäjä tallentaa vientiasiakirjan (osoitteen /api/suite/export JSON) tiedostoksi. Valitse se tässä: hyväksytyistä tarjouksista tulee odotettuja tuloja maksuehdon jälkeen.',
+    'Tarjouslaskurin pääkäyttäjä lataa tiedoston asetussivun kohdasta Lataa tiedot. Valitse se tässä: hyväksytyistä tarjouksista tulee odotettuja tuloja maksuehdon jälkeen.',
   'quotation.file': 'Vientiasiakirja (JSON)',
   'quotation.found': 'Tiedostossa on {count} tarjousta.',
   'quotation.include': 'Ota mukaan',

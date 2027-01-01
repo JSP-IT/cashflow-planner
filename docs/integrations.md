@@ -22,8 +22,9 @@ answers "**when** does the money come in and go out, and is there enough in the 
 
 ### The file
 
-Quotation Calculator's suite export document: the JSON that its `GET /api/suite/export` endpoint returns, saved as
-a file by an administrator. Cashflow Planner reads it from the file; it never calls the endpoint.
+Quotation Calculator's suite export document. An administrator downloads it there on the page **Settings → Download the
+data** (version 0.14.0 or newer; the endpoint `GET /api/suite/export` gives the same JSON). Cashflow Planner reads it from
+the file; it never calls the endpoint.
 
 ```json
 {

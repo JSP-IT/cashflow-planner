@@ -502,7 +502,7 @@ export const en = {
 
   'quotation.title': 'Import from Quotation Calculator',
   'quotation.help':
-    'In Quotation Calculator an administrator saves the export document (the JSON of /api/suite/export) as a file. Choose it here: accepted quotations become expected income after the payment term.',
+    'An administrator of Quotation Calculator downloads the file on its page Settings, Download the data. Choose it here: accepted quotations become expected income after the payment term.',
   'quotation.file': 'Export document (JSON)',
   'quotation.found': 'The file has {count} quotations.',
   'quotation.include': 'Include',
