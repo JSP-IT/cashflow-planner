@@ -137,13 +137,13 @@ docker compose up -d --build
 Open http://localhost:8080 (set `PORT=9000` to use another port). A ready-made image is published for every release:
 
 ```bash
-docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.5
+docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.8
 ```
 
 Without any settings the container runs in local mode; for a shared plan with single sign-on see
 [Server mode](#server-mode).
 
-**From a release:** download `cashflow-planner-v0.7.1.zip` from the
+**From a release:** download `cashflow-planner-v0.8.0.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 
@@ -220,7 +220,7 @@ where the plan stays in your own browser; the server that serves the page only g
 company's HTTPS address. After that it opens without a network. No settings, no account:
 
 ```bash
-docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.5
+docker run -d -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-planner:0.8
 ```
 
 **A company that wants to be sure that the app connects nowhere** (from version 0.6.0). Everyone has a plan of their own
@@ -448,7 +448,7 @@ Then run the image with the settings and a volume for the database, behind a rev
 ```yaml
 services:
   cashflow-planner:
-    image: ghcr.io/jsp-it/cashflow-planner:0.5
+    image: ghcr.io/jsp-it/cashflow-planner:0.8
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
