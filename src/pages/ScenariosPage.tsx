@@ -25,13 +25,13 @@ export function ScenariosPage() {
   const [editing, setEditing] = useState<{ scenario: Scenario; isNew: boolean } | null>(null);
   const [deleting, setDeleting] = useState<Scenario | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const { settings, items, actuals, scenarios } = data;
+  const { settings, items, actuals, links, scenarios } = data;
   const planItems = usePlanItems();
   const minimum = Math.max(0, settings.minimumBalance);
 
   const forecasts = useMemo(
-    () => scenarios.map((scenario) => ({ scenario, forecast: buildForecast({ settings, items: planItems, actuals, scenario }, 'month') })),
-    [settings, planItems, actuals, scenarios],
+    () => scenarios.map((scenario) => ({ scenario, forecast: buildForecast({ settings, items: planItems, actuals, links, scenario }, 'month') })),
+    [settings, planItems, actuals, links, scenarios],
   );
   const shown = forecasts.filter((f) => !hidden.has(f.scenario.id)).slice(0, 8);
   const periods = forecasts[0]!.forecast.periods;

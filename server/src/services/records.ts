@@ -315,6 +315,15 @@ export function checkPlan(db: Db, touched: ReadonlySet<Kind>): void {
       conflict('link');
     }
   }
+  // A payment of another app is in the plan once: two people recording the same one at once is a conflict.
+  if (touched.has('actuals')) {
+    if (
+      any(`SELECT 1 FROM records WHERE kind = 'actuals' AND json_extract(data, '$.payment.id') IS NOT NULL
+             GROUP BY json_extract(data, '$.payment.app'), json_extract(data, '$.payment.id') HAVING COUNT(*) > 1`)
+    ) {
+      conflict('payment');
+    }
+  }
   for (const kind of touched) {
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM records WHERE kind = ?').get(kind) as { n: number };
     if (n > LIMIT_OF[kind]) throw new HttpError(400, `At most ${LIMIT_OF[kind]} ${kind} can be stored`, 'limit', { kind });

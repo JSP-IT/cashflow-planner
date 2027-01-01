@@ -127,6 +127,7 @@ describe('single sign-on', () => {
       suiteUrl: SUITE_URL,
       suiteBar: true,
       linkedPayments: false,
+      receivedPayments: false,
       ssoAuto: false,
       signedOut: false,
     });

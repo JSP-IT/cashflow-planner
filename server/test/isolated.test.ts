@@ -110,6 +110,7 @@ describe('ISOLATED_MODE', () => {
         SUITE_URL: other,
         SUITE_INTERNAL_URL: other,
         SUITE_CASHFLOW_URLS: other,
+        SUITE_RECORDED_PAYMENTS_URL: other,
       }),
     );
     let output = '';
@@ -119,7 +120,7 @@ describe('ISOLATED_MODE', () => {
       const url = `http://127.0.0.1:${free.port}`;
       await expect.poll(() => fetch(`${url}/healthz`).then((r) => r.status, () => 0), { timeout: 15_000 }).toBe(200);
       expect(await (await fetch(`${url}/api/config`)).json()).toEqual({ mode: 'local' });
-      for (const path of ['/api/suite/summary', '/api/suite/demo', '/api/suite-bar', '/api/linked-payments', '/api/data', '/auth/oidc/login']) {
+      for (const path of ['/api/suite/summary', '/api/suite/demo', '/api/suite-bar', '/api/linked-payments', '/api/received-payments', '/api/data', '/auth/oidc/login']) {
         expect((await fetch(url + path, { headers: { authorization: 'Bearer x' }, redirect: 'manual' })).status, path).toBe(404);
       }
       // Without sign-in there is nothing to sign in to: no address reads or changes shared data.
@@ -138,7 +139,7 @@ describe('ISOLATED_MODE', () => {
       expect(output).not.toContain('CONNECTION OPENED');
       expect(suite.requests).toEqual([]);
       const line = output.split('\n').find((l) => l.includes('isolated mode: no outbound connections'));
-      expect(JSON.parse(line!).ignored).toEqual(['OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'SUITE_URL', 'SUITE_INTERNAL_URL', 'SUITE_CASHFLOW_URLS']);
+      expect(JSON.parse(line!).ignored).toEqual(['OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'SUITE_URL', 'SUITE_INTERNAL_URL', 'SUITE_CASHFLOW_URLS', 'SUITE_RECORDED_PAYMENTS_URL']);
       expect(output).not.toContain('top-secret');
       expect(output).not.toContain(other);
     } finally {

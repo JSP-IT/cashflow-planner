@@ -13,20 +13,22 @@ const SUITE = 'https://suite.example.com';
 type Role = 'viewer' | 'editor' | 'admin';
 
 /** Plays the server for a browser context; returns the bodies of the changes the page sends. */
-async function playServer(context: BrowserContext, role: Role | null, { signedOut = false, bar = null as unknown, linked = null as unknown } = {}) {
+async function playServer(context: BrowserContext, role: Role | null, { signedOut = false, bar = null as unknown, linked = null as unknown, received = null as unknown } = {}) {
   const changes: { body: unknown; headers: Record<string, string> }[] = [];
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   const user = role && { name: 'Sanna Lehtonen', email: 'sanna@example.com', role };
   await context.route('**/api/config', (route) => route.fulfill(json({ mode: 'server', providerName: 'Example SSO', suiteUrl: SUITE })));
   await context.route('**/api/auth/status', (route) =>
     route.fulfill(
-      json({ user, sso: { providerName: 'Example SSO' }, suiteUrl: SUITE, ...(bar ? { suiteBar: true } : {}), ...(linked ? { linkedPayments: true } : {}), ssoAuto: !signedOut, signedOut }),
+      json({ user, sso: { providerName: 'Example SSO' }, suiteUrl: SUITE, ...(bar ? { suiteBar: true } : {}), ...(linked ? { linkedPayments: true } : {}), ...(received ? { receivedPayments: true } : {}), ssoAuto: !signedOut, signedOut }),
     ),
   );
   if (linked) {
     // The expected payments of other apps: this app's server answers with what the apps gave.
     await context.route('**/api/linked-payments*', (route) => route.fulfill(json(linked)));
   }
+  // The payments recorded in Invoicing.
+  if (received) await context.route('**/api/received-payments*', (route) => route.fulfill(json(received)));
   if (bar) {
     // The suite bar: this app's server answers with what the dashboard said, and takes dismissals.
     await context.route('**/api/suite-bar', (route) => route.fulfill(json(bar)));
@@ -115,6 +117,38 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect.poll(() => changes.length).toBe(1);
     expect(changes[0]!.body).toMatch(/\/api\/suite-bar\/messages\/7\/dismiss$/);
     expect(changes[0]!.headers['x-requested-with']).toBe('cashflow-planner');
+    await context.close();
+  });
+}
+
+const payment = (no: number, fields: object) => ({ id: `payment:${no}`, source: `invoice:${no}`, direction: 'in', date: '2026-12-10', amount: 125_550, title: `2026-00${no} Website`, counterparty: 'Example Media Oy', url: `https://invoices.example.com/invoices/${no}`, ...fields });
+const RECEIVED = { state: 'ok', app: 'invoicing', name: 'Invoicing', currency: 'EUR', range: { from: '2026-12-01', to: '2026-12-13' }, partial: false, payments: [payment(31, {}), payment(32, { amount: 99_000 })] };
+
+for (const [scheme, width] of [
+  ['light', 1280],
+  ['dark', 390],
+] as const) {
+  test(`takes the payments recorded in Invoicing into the actuals, readable and accessible (${scheme}, ${width} px)`, async ({ browser }) => {
+    const context = await browser.newContext({ colorScheme: scheme, viewport: { width, height: 900 }, bypassCSP: true, serviceWorkers: 'block' });
+    const changes = await playServer(context, 'editor', { received: RECEIVED });
+    const page = await context.newPage();
+    await page.goto('./#/forecast');
+    await expect(page.getByText('2 payments recorded in Invoicing are not in the plan yet.')).toBeVisible();
+    await page.getByRole('link', { name: 'Open actuals' }).click();
+    const section = page.getByRole('region', { name: 'Payments recorded in Invoicing' });
+    await expect(section.getByRole('link', { name: /2026-0031 Website/ })).toHaveAttribute('href', 'https://invoices.example.com/invoices/31');
+    await axe(page, `recorded payments ${scheme}`);
+    // Nothing is wider than the page.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await section.getByLabel('In the plan: 2026-0032 Website').selectOption({ label: 'Do not add' });
+    await section.getByRole('button', { name: 'Save choices' }).click();
+    await expect(page.getByText('The choices were saved.')).toBeVisible();
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.body).toMatchObject({
+      put: { actuals: [{ name: '2026-0031 Website, Example Media Oy', amount: 125_550, source: 'suite', payment: { app: 'invoicing', id: 'payment:31' } }], links: [{ source: 'payment:32', excluded: true }] },
+    });
+    await section.getByText('Not added (1)').click();
+    await axe(page, `recorded payments after ${scheme}`);
     await context.close();
   });
 }

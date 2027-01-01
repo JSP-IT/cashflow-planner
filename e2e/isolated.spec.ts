@@ -60,7 +60,7 @@ test('an isolated server gives a local mode that connects nowhere and opens with
   const other = await otherSystem();
   const elsewhere = `http://127.0.0.1:${other.port}`;
   // Settings of connections that an isolated server must leave alone.
-  const app = await startApp(port, { ISOLATED_MODE: 'true', SUITE_URL: elsewhere, SUITE_INTERNAL_URL: elsewhere, SUITE_CASHFLOW_URLS: elsewhere });
+  const app = await startApp(port, { ISOLATED_MODE: 'true', SUITE_URL: elsewhere, SUITE_INTERNAL_URL: elsewhere, SUITE_CASHFLOW_URLS: elsewhere, SUITE_RECORDED_PAYMENTS_URL: elsewhere });
   let { context, page } = await startBrowser(testInfo);
   let forbidden = await watchRequests(context, app.origin);
   await page.goto(app.origin);

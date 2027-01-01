@@ -51,7 +51,7 @@ validating it.
     `Authorization` header, which browsers never add by themselves; demo data, export and import need the `admin`
     role. Demo users have `.invalid` email addresses, no single sign-on subject and are deactivated, so nobody can
     sign in as them or be linked to them.
-  - With `SUITE_URL` or `SUITE_CASHFLOW_URLS`, the person's access and refresh tokens from the provider are kept with
+  - With `SUITE_URL`, `SUITE_CASHFLOW_URLS` or `SUITE_RECORDED_PAYMENTS_URL`, the person's access and refresh tokens from the provider are kept with
     their session for the calls to the dashboard and the other apps, encrypted (AES-256-GCM) with a key derived from
     the session token, which is not stored; they never reach the browser or the logs, are refreshed on the server and
     are deleted at sign-out. The
@@ -61,7 +61,9 @@ validating it.
     answers are read up to 4 MB and 5 seconds, texts are shown as plain text, and a record's link is kept only when it
     points to that app's own address. Each person's calls use their own token, so they get only what they may see in
     the app; the last answer is kept per person (not shared with the other people of the plan) and deleted with the
-    person or when the app is no longer configured.
+    person or when the app is no longer configured. The payments recorded in Invoicing are checked in the same way and kept
+    only in memory, for 5 minutes; only editors and administrators can ask for them, and nothing of them goes into the shared
+    plan before one of them chooses so.
   - Starting single sign-on and its callback (120 requests a minute), each suite endpoint and the two suite bar
     routes (600 a minute) and the other apps' payments (300 a minute) are
     rate-limited per client address and answer 429 with `Retry-After` beyond that, so a flood cannot tie up the

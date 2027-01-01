@@ -3,6 +3,7 @@ import type { Config } from './config.ts';
 import type { Db } from './db/database.ts';
 import type { OidcClient, PendingLogins } from './auth/oidc.ts';
 import { ROLES, SESSION_COOKIE, type Role, type SessionUser } from './auth/sessions.ts';
+import type { ReceivedPayments } from './services/received-payments.ts';
 import type { RecordStore } from './services/records.ts';
 import type { SuiteBar } from './services/suite-bar.ts';
 import type { SuiteCashflow } from './services/suite-cashflow.ts';
@@ -26,6 +27,8 @@ export interface AppContext {
   suiteBar: SuiteBar | null;
   /** The other apps' expected payments for the forecast; null without SUITE_CASHFLOW_URLS. */
   suiteCashflow: SuiteCashflow | null;
+  /** The payments recorded in Invoicing for the actual payments; null without SUITE_RECORDED_PAYMENTS_URL. */
+  receivedPayments: ReceivedPayments | null;
 }
 
 /** Header every state-changing API request must carry. Browsers cannot send it cross-site without CORS. */

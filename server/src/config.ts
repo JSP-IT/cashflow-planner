@@ -36,6 +36,11 @@ export interface Config {
    * feature is then hidden.
    */
   suiteCashflowUrls: string[];
+  /**
+   * Internal base URL of the Business Suite app whose recorded payments are offered to the actual payments
+   * (`SUITE_RECORDED_PAYMENTS_URL`: Invoicing). Null when not set or without single sign-on: the feature is then hidden.
+   */
+  suiteRecordedPaymentsUrl: string | null;
   /** ISOLATED_MODE: no outbound connections at all, so local mode only. */
   isolated: boolean;
   /** Names of the settings that isolated mode ignores; the values are never logged. */
@@ -135,14 +140,15 @@ function secret(env: NodeJS.ProcessEnv, name: string, errors: string[]): string 
 }
 
 /** Single sign-on settings of the Business Suite integration contract (version 1). */
-function loadSso(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteCashflowUrls'> {
+function loadSso(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'publicUrl' | 'oidc' | 'suiteUrl' | 'suiteInternalUrl' | 'suiteCashflowUrls' | 'suiteRecordedPaymentsUrl'> {
   const publicUrl = baseUrl('PUBLIC_URL', env.PUBLIC_URL, errors);
   const suiteUrl = baseUrl('SUITE_URL', env.SUITE_URL, errors);
   const suiteInternalUrl = baseUrl('SUITE_INTERNAL_URL', env.SUITE_INTERNAL_URL, errors);
   const suiteCashflowUrls = baseUrls('SUITE_CASHFLOW_URLS', env.SUITE_CASHFLOW_URLS, errors);
   if (suiteCashflowUrls.length > MAX_SUITE_CASHFLOW_URLS) errors.push(`SUITE_CASHFLOW_URLS may list at most ${MAX_SUITE_CASHFLOW_URLS} apps`);
+  const suiteRecordedPaymentsUrl = baseUrl('SUITE_RECORDED_PAYMENTS_URL', env.SUITE_RECORDED_PAYMENTS_URL, errors);
   const issuer = baseUrl('OIDC_ISSUER', env.OIDC_ISSUER, errors);
-  if (!issuer) return { publicUrl, oidc: null, suiteUrl, suiteInternalUrl: null, suiteCashflowUrls: [] };
+  if (!issuer) return { publicUrl, oidc: null, suiteUrl, suiteInternalUrl: null, suiteCashflowUrls: [], suiteRecordedPaymentsUrl: null };
   const clientSecret = secret(env, 'OIDC_CLIENT_SECRET', errors);
   if (!publicUrl) errors.push('PUBLIC_URL is required with OIDC_ISSUER: the sign-in redirect address is built from it');
   if (!clientSecret) errors.push('OIDC_CLIENT_SECRET (or OIDC_CLIENT_SECRET_FILE) is required with OIDC_ISSUER');
@@ -151,6 +157,7 @@ function loadSso(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'public
     suiteUrl,
     suiteInternalUrl: suiteUrl ? (suiteInternalUrl ?? suiteUrl) : null,
     suiteCashflowUrls,
+    suiteRecordedPaymentsUrl,
     oidc: {
       issuer,
       clientId: env.OIDC_CLIENT_ID?.trim() || APP_ID,
@@ -171,6 +178,7 @@ const OUTBOUND = [
   'SUITE_URL',
   'SUITE_INTERNAL_URL',
   'SUITE_CASHFLOW_URLS',
+  'SUITE_RECORDED_PAYMENTS_URL',
 ] as const;
 
 /**

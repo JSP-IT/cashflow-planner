@@ -151,6 +151,21 @@ forecast has €3,730.00 of the contract and €2,730.00 of the invoice.
 - An app in another currency than the plan's is left out with its covers. Without a role in Invoicing neither its invoices nor its covers
   are known, and the quotation or contract is expected as its own app gives it.
 
+### Payments recorded in Invoicing
+
+With `SUITE_RECORDED_PAYMENTS_URL`, a person can take the payments recorded in Invoicing into the actual payments.
+
+- A payment counts when it is in the plan: as a new entry, or as an entry that was already there and is the same money. The
+  app, the payment's id, its invoice and its day are kept with the entry, and a payment can be in the plan once.
+- An entry is suggested to be the same money when its amount (to the cent) and direction are the same and its day is at most seven
+  days from the payment. The nearest pairs are suggested first, and each entry for one payment only.
+- **After the cut-off date** (or without one) such an entry still counts on its own day. An invoice that has been paid
+  is not expected any more, so its money would otherwise be missing until the cut-off date passes it. Up to the
+  cut-off date it is an actual payment like the others, so it is never counted twice.
+- When the invoice has been left out of the forecast, its payments after the cut-off date are left out too: the plan then
+  has that money as an item of its own.
+- The suite's summary, feed, agenda and notifications count them in the same way, since they are entries of the plan.
+
 ## Actual payments and the rolling forecast
 
 You can record actual payments (by hand or from a bank statement saved as CSV) and set **Actuals recorded
@@ -159,7 +174,8 @@ through** a date.
 - With a cut-off date, the forecast uses the **actual payments from the opening date up to and including the
   cut-off date**, and the **planned payments from the day after**. Planned payments up to the cut-off date are
   ignored: what really happened replaces what was planned.
-- Without a cut-off date, the forecast is the plan alone and actual payments are only used for the comparison.
+- Without a cut-off date, the forecast is the plan alone and actual payments are only used for the comparison. The
+  [payments recorded in Invoicing](#payments-recorded-in-invoicing) are the exception.
 - The **comparison** (Actuals page) covers the opening date to the cut-off date (or to the last recorded actual
   payment when there is no cut-off). For each period it shows planned and actual income and payments; the
   **difference** is actual net − planned net, so a positive difference is better than planned. A period that is cut

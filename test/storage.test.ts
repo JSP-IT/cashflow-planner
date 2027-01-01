@@ -43,6 +43,21 @@ function sampleData(): AppData {
         source: 'csv',
         sourceRef: '',
       },
+      {
+        id: 'a2',
+        version: 1,
+        createdAt: '2026-12-02T10:00:00.000Z',
+        updatedAt: '2026-12-02T10:00:00.000Z',
+        date: '2026-12-02',
+        name: 'Lasku 31',
+        direction: 'in',
+        amount: 12_550,
+        categoryId: null,
+        notes: '',
+        source: 'suite',
+        sourceRef: 'invoice:31',
+        payment: { app: 'invoicing', id: 'payment:0b1e', source: 'invoice:31', date: '2026-12-02' },
+      },
     ],
     links: [
       { ...newSourceLink('quotation-calculator', 'quote:7'), probability: 40 },
@@ -230,6 +245,9 @@ describe('backups', () => {
     ['a win probability with decimals', (b) => (b.links[0].probability = 40.5), 'links[0].probability'],
     ['a record id with spaces', (b) => (b.links[0].source = 'quote 7'), 'links[0].source'],
     ['a count in full that is not yes or no', (b) => (b.links[0].countInFull = 'yes'), 'links[0].countInFull'],
+    ['the same payment of another app twice', (b) => (b.actuals[0].payment = b.actuals[1].payment), 'actuals[1].payment.id'],
+    ['a payment without its day', (b) => delete b.actuals[1].payment.date, 'actuals[1].payment.date'],
+    ['a payment of an unknown app', (b) => (b.actuals[1].payment.app = null), 'actuals[1].payment.app'],
     ['an app id in capitals', (b) => (b.links[0].app = 'Quotes'), 'links[0].app'],
   ];
 

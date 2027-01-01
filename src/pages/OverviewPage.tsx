@@ -5,6 +5,7 @@ import { sampleData } from '../domain/samples';
 import { BalanceChart, FlowChart } from '../components/Charts';
 import { ItemDialog } from '../components/ItemDialog';
 import { FlowName } from '../components/LinkedPayments';
+import { ReceivedNotice } from '../components/ReceivedPayments';
 import { useToast } from '../components/Toasts';
 import { BalanceWarning, Disclaimer, ScenarioSelect, StatTile } from '../components/ui';
 import { balanceOn, balanceStatus, flowsBetween } from '../forecast/forecast';
@@ -84,6 +85,7 @@ export function OverviewPage() {
         </div>
       </div>
       <BalanceWarning forecast={forecast} />
+      <ReceivedNotice />
       <div className="stats">
         <StatTile
           label={t('overview.today')}

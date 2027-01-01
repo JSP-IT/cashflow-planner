@@ -23,6 +23,8 @@ export interface AuthStatus {
   suiteBar?: boolean;
   /** Other apps' expected payments may be shown (SUITE_CASHFLOW_URLS): ask /api/linked-payments. Missing from older servers. */
   linkedPayments?: boolean;
+  /** Payments recorded in Invoicing may be offered (SUITE_RECORDED_PAYMENTS_URL): ask /api/received-payments. Missing from older servers. */
+  receivedPayments?: boolean;
   /** Go to single sign-on without asking: not right after sign-out, and at most once a minute (loop guard). */
   ssoAuto: boolean;
   signedOut: boolean;
@@ -49,9 +51,11 @@ export interface Access {
   suiteBar: boolean;
   /** Show the other apps' expected payments in the forecast (server mode with SUITE_CASHFLOW_URLS). */
   linkedPayments: boolean;
+  /** Offer the payments recorded in Invoicing as actual payments (server mode, and the person may change the plan). */
+  receivedPayments: boolean;
 }
 
-export const LOCAL_ACCESS: Access = { mode: 'local', user: null, canEdit: true, canAdmin: true, suiteUrl: null, suiteBar: false, linkedPayments: false };
+export const LOCAL_ACCESS: Access = { mode: 'local', user: null, canEdit: true, canAdmin: true, suiteUrl: null, suiteBar: false, linkedPayments: false, receivedPayments: false };
 
 export function serverAccess(status: AuthStatus): Access {
   const role = status.user?.role;
@@ -63,6 +67,7 @@ export function serverAccess(status: AuthStatus): Access {
     suiteUrl: status.suiteUrl,
     suiteBar: Boolean(status.suiteUrl && status.suiteBar && status.user),
     linkedPayments: Boolean(status.linkedPayments && status.user),
+    receivedPayments: Boolean(status.receivedPayments && (role === 'editor' || role === 'admin')),
   };
 }
 

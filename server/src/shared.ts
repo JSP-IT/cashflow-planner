@@ -12,6 +12,7 @@ export type { Actual, AppData, Category, CurrencyCode, Language, PersonalSetting
 export { buildForecast, horizonOf, type Flow, type Forecast } from '../../src/forecast/forecast.ts';
 export { inForecast } from '../../src/forecast/linked.ts';
 export type { LinkedAnswer, LinkedCover, LinkedItem, LinkedSource, LinkedState } from '../../src/forecast/linked.ts';
+export type { ReceivedAnswer, ReceivedPayment } from '../../src/forecast/received.ts';
 export {
   BACKUP_FORMAT,
   BACKUP_VERSION,

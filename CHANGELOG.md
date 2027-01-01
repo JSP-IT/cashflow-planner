@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- In server mode, the payments recorded in **Invoicing** can be taken into the actual payments (`SUITE_RECORDED_PAYMENTS_URL`).
+  The Actuals page lists the new ones, and a person chooses what each of them is: a new actual payment, the same money as an
+  entry that is already there, or nothing. An entry of the same amount within a week is suggested. Each payment can be in the
+  plan once, also when two people save at the same time.
+- The Actuals page tells when a payment of the plan has been removed in Invoicing. The entry can then be deleted or kept.
+- The overview and the forecast tell when recorded payments wait for a choice.
+
+### Changed
+
+- The forecast counts a payment taken from Invoicing on its day also when the actual payments have been recorded only through
+  an earlier day, because its invoice is no longer expected.
+
+### Fixed
+
+- The comparison tables of the Actuals page can be scrolled with the keyboard on a narrow screen.
+
 ## [0.7.1] - 2027-01-01
 
 ### Changed

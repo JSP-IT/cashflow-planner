@@ -2141,3 +2141,52 @@ fieldset.contents {
     height: auto;
   }
 }
+
+/* Payments recorded in Invoicing (server mode) */
+
+.received-payments .section-head {
+  margin-bottom: 0.5rem;
+}
+
+.received-payments > p {
+  margin: 0 0 0.6rem;
+}
+
+.received-payments .notice svg,
+.received-notice svg {
+  vertical-align: -3px;
+}
+
+.received-table select {
+  width: 100%;
+  min-width: 14rem;
+  max-width: 24rem;
+}
+
+.received-removed {
+  margin-top: 1.25rem;
+}
+
+.received-removed h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.received-removed .flow-list li {
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+}
+
+.received-payments details .flow-list li {
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+}
+
+@media (max-width: 640px) {
+  .received-removed .flow-list li,
+  .received-payments details .flow-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .received-table select {
+    min-width: 0;
+  }
+}

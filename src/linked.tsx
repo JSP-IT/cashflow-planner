@@ -14,12 +14,12 @@ import { useStore, useStoreState } from './storage/context';
 /** The page waits at most this long for the answer (each app has 5 seconds, asked in parallel). */
 export const LINKED_TIMEOUT_MS = 15_000;
 
-const STATES: readonly LinkedState[] = ['ok', 'sign_in', 'forbidden', 'unsupported', 'unavailable', 'currency'];
+export const STATES: readonly LinkedState[] = ['ok', 'sign_in', 'forbidden', 'unsupported', 'unavailable', 'currency'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 
-function isHttpUrl(value: unknown): value is string {
+export function isHttpUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2000) return false;
   try {
     const u = new URL(value);

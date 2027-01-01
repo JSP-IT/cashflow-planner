@@ -3,7 +3,7 @@
 
 import { addDays, addMonths, endOfMonth, endOfWeek, isoWeek, maxDate, minDate, startOfMonth, ymd } from '../domain/dates.ts';
 import { applyChange } from '../domain/money.ts';
-import type { Actual, Direction, Granularity, PlannedItem, Scenario, Settings } from '../domain/types.ts';
+import type { Actual, Direction, Granularity, PlannedItem, Scenario, Settings, SourceLink } from '../domain/types.ts';
 import { occurrences } from './recurrence.ts';
 
 export type ForecastSettings = Pick<Settings, 'openingBalance' | 'openingDate' | 'horizonMonths' | 'minimumBalance' | 'actualsThrough'>;
@@ -102,14 +102,23 @@ export function actualsCutoff(settings: ForecastSettings, range: Range): string 
 /**
  * The payments of the forecast. Without recorded actuals it is the plan. With actuals recorded through a date, the
  * actual payments up to and including that date replace the planned ones, and the plan continues the day after.
+ *
+ * An actual payment that another app told of counts on its day also after that date: the app no longer expects the money
+ * of a paid invoice, so without this it would be nowhere. When the record it was for has been left out of the forecast,
+ * its payments are left out too: the plan has that money as an item of its own.
  */
 export function forecastFlows(input: ForecastInput): Flow[] {
   const range = horizonOf(input.settings);
   const cutoff = actualsCutoff(input.settings, range);
-  if (cutoff === null) return plannedFlows(input.items, input.scenario, range);
-  const actual = actualFlows(input.actuals, { start: range.start, end: cutoff });
-  const planned = cutoff >= range.end ? [] : plannedFlows(input.items, input.scenario, { start: addDays(cutoff, 1), end: range.end });
-  return [...actual, ...planned];
+  const actual = cutoff === null ? [] : actualFlows(input.actuals, { start: range.start, end: cutoff });
+  if (cutoff !== null && cutoff >= range.end) return actual;
+  const rest = { start: cutoff === null ? range.start : addDays(cutoff, 1), end: range.end };
+  const planned = plannedFlows(input.items, input.scenario, rest);
+  const paid = actualFlows(
+    input.actuals.filter((a) => a.payment && !input.links?.some((l) => l.excluded && l.app === a.payment!.app && l.source === a.payment!.source)),
+    rest,
+  );
+  return [...actual, ...(paid.length === 0 ? planned : sortFlows([...planned, ...paid]))];
 }
 
 export interface ForecastInput {
@@ -117,6 +126,8 @@ export interface ForecastInput {
   items: readonly PlannedItem[];
   actuals: readonly Actual[];
   scenario: Scenario;
+  /** The plan's choices for the records of other apps: the payments of a record that is left out are left out too. */
+  links?: readonly SourceLink[];
 }
 
 export interface Period extends Range {

@@ -20,6 +20,7 @@ import {
   type Actual,
   type AppData,
   type Category,
+  type PaymentRef,
   type PlannedItem,
   type RecordMeta,
   type Recurrence,
@@ -243,6 +244,11 @@ function readItem(value: unknown, path: string): PlannedItem {
   return item;
 }
 
+function readPayment(value: unknown, path: string): PaymentRef {
+  const r = Reader.of(value, path);
+  return { app: r.string('app', 40, APP_ID_PATTERN), id: r.string('id', 80, SUITE_ID_PATTERN), source: r.string('source', 80, SUITE_ID_PATTERN), date: r.date('date') };
+}
+
 function readActual(value: unknown, path: string): Actual {
   const r = Reader.of(value, path);
   return {
@@ -255,6 +261,8 @@ function readActual(value: unknown, path: string): Actual {
     notes: r.text('notes', LIMITS.notes, true),
     source: r.oneOf('source', SOURCES),
     sourceRef: r.text('sourceRef', LIMITS.sourceRef),
+    // Only there when the payment is known in another app.
+    ...(r.raw('payment') === undefined ? {} : { payment: readPayment(r.raw('payment'), r.at('payment')) }),
   };
 }
 
@@ -314,6 +322,15 @@ export function readBackup(value: unknown): AppData {
     const key = `${l.app}\n${l.source}`;
     if (linked.has(key)) throw new BackupError('invalid', `links[${i}].source`);
     linked.add(key);
+  });
+
+  // A payment of another app is in the plan once.
+  const paid = new Set<string>();
+  actuals.forEach((a, i) => {
+    if (!a.payment) return;
+    const key = `${a.payment.app}\n${a.payment.id}`;
+    if (paid.has(key)) throw new BackupError('invalid', `actuals[${i}].payment.id`);
+    paid.add(key);
   });
 
   const base = scenarios.findIndex((s) => s.id === BASE_SCENARIO_ID);

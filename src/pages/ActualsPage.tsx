@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Download, FileInput, Pencil, Plus, Trash2 } from 'lucide-react';
+import { appName } from '../domain/app-names';
 import { addDays, isPlanDate, localIsoDate } from '../domain/dates';
 import type { Actual, Granularity } from '../domain/types';
 import { ActualDialog } from '../components/ActualDialog';
 import { BalanceChart } from '../components/Charts';
 import { CsvImportDialog } from '../components/ImportDialogs';
 import { Confirm } from '../components/Modal';
+import { ReceivedPaymentsSection } from '../components/ReceivedPayments';
 import { useToast } from '../components/Toasts';
 import { Disclaimer, Field, GranularityToggle, ScenarioSelect } from '../components/ui';
 import { compareActuals } from '../forecast/compare';
@@ -122,6 +124,8 @@ export function ActualsPage() {
         </form>
       </section>
 
+      <ReceivedPaymentsSection />
+
       <section>
         <div className="section-head">
           <h2>{t('actuals.comparison')}</h2>
@@ -151,7 +155,7 @@ export function ActualsPage() {
                 end={comparison.end}
               />
             </section>
-            <div className="table-wrap">
+            <div className="table-wrap" role="group" aria-label={t('actuals.comparison')} tabIndex={0}>
               <table className="data-table">
                 <caption className="visually-hidden">{t('actuals.comparison')}</caption>
                 <thead>
@@ -193,7 +197,7 @@ export function ActualsPage() {
               </table>
             </div>
             <h3>{t('actuals.byCategory')}</h3>
-            <div className="table-wrap">
+            <div className="table-wrap" role="group" aria-label={t('actuals.byCategory')} tabIndex={0}>
               <table className="data-table">
                 <thead>
                   <tr>
@@ -256,6 +260,7 @@ export function ActualsPage() {
                     <td data-label={t('common.date')}>{formatDate(a.date, language)}</td>
                     <th scope="row" data-label={t('common.name')}>
                       {a.name}
+                      {a.payment && <span className="tag">{appName(a.payment.app, language, a.payment.app)}</span>}
                       {a.notes && <span className="row-note">{a.notes}</span>}
                     </th>
                     <td className={`num ${a.direction === 'in' ? 'positive' : 'negative'}`} data-label={t('common.amount')}>
