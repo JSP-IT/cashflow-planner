@@ -597,6 +597,7 @@ export const en = {
   'received.add': 'Add as an actual payment',
   'received.same': 'Same as “{name}” {date}',
   'received.leave': 'Do not add',
+  'received.later': 'Decide later',
   'received.similar': 'The plan already has a payment of the same amount within a week.',
   'received.more': 'The newest {count} of {all} are shown. The rest come after you have saved these.',
   'received.save': 'Save choices',

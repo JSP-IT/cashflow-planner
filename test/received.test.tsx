@@ -118,6 +118,24 @@ describe('the payments recorded in Invoicing on the Actuals page', () => {
     expect(await within(list).findByLabelText('In the plan: Invoice 3')).toHaveDisplayValue('Add as an actual payment');
   });
 
+  it('can be left to wait while the others are saved', async () => {
+    const u = await start({ received: answerOf([payment(1), payment(2)]) });
+    const list = await open(u);
+    const choice = (no: number) => within(list).getByLabelText(`In the plan: Invoice ${no}`);
+    const save = within(list).getByRole('button', { name: 'Save choices' });
+    await u.selectOptions(choice(1), 'Decide later');
+    await u.selectOptions(choice(2), 'Decide later');
+    expect(save).toBeDisabled();
+    await u.selectOptions(choice(2), 'Add as an actual payment');
+    await u.click(save);
+    expect(await screen.findByText('The choices were saved.')).toBeInTheDocument();
+    expect(changes()[0]!.put!.actuals!.map((a) => a.payment!.id)).toEqual(['payment:2']);
+    expect(changes()[0]!.put!.links ?? []).toHaveLength(0);
+    // It still waits, and saving again would not add it by accident.
+    expect(choice(1)).toHaveDisplayValue('Decide later');
+    expect(save).toBeDisabled();
+  });
+
   it('cannot use one entry for two payments', async () => {
     const entry = actual({ name: 'Transfer', date: '2026-03-05', direction: 'in', amount: 10_000 });
     const u = await start({ actuals: [entry], received: answerOf([payment(1), payment(2, { amount: 10_000 })]) });
