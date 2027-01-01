@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The import of quotations tells where the file comes from: Quotation Calculator 0.14.0 has a button for it on its settings page.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added
