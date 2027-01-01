@@ -1,6 +1,6 @@
 // The Actuals page's section of the payments recorded in Invoicing, and the notice about them on the other pages. Each
 // payment waits until a person has decided: a new actual payment, the same money as an entry that is already there (from
-// a bank statement or by hand), or not in the plan at all.
+// a bank statement or by hand), or not in the plan at all. One can also be left to wait while the others are saved.
 import { useState } from 'react';
 import { CircleAlert, ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react';
 import { newId, nowIso } from '../domain/ids';
@@ -19,6 +19,7 @@ import { useToast } from './Toasts';
 
 const ADD = 'add';
 const LEAVE = 'leave';
+const LATER = 'later';
 /** At most this many payments are listed and recorded at a time. */
 const LISTED = 50;
 
@@ -80,7 +81,7 @@ function WaitingTable({ app, waiting }: { app: string; waiting: WaitingPayment[]
   // An entry that someone has changed or deleted in between is no longer there to be chosen.
   const choice = (w: WaitingPayment): string => {
     const own = chosen[w.payment.id];
-    if (own === ADD || own === LEAVE || w.similar.some((a) => a.id === own)) return own!;
+    if (own === ADD || own === LEAVE || own === LATER || w.similar.some((a) => a.id === own)) return own!;
     return w.suggested && !listed.some((x) => x !== w && chosen[x.payment.id] === w.suggested!.id) ? w.suggested.id : ADD;
   };
   const choices = new Map(listed.map((w) => [w.payment.id, choice(w)]));
@@ -93,6 +94,7 @@ function WaitingTable({ app, waiting }: { app: string; waiting: WaitingPayment[]
     const leftOut: string[] = [];
     for (const { payment } of listed) {
       const to = choices.get(payment.id)!;
+      if (to === LATER) continue;
       const ref = refOf(app, payment);
       if (to === LEAVE) leftOut.push(payment.id);
       else if (to !== ADD) same.push({ id: to, payment: ref });
@@ -112,7 +114,8 @@ function WaitingTable({ app, waiting }: { app: string; waiting: WaitingPayment[]
     setSaving(true);
     await store.flush();
     setSaving(false);
-    setChosen({});
+    // What was left to wait stays so until the person chooses something else or leaves the page.
+    setChosen((c) => Object.fromEntries(Object.entries(c).filter(([, to]) => to === LATER)));
     const after = store.getState();
     // A conflict and a failed save are told where they always are: someone else may just have recorded the same ones.
     if (after.conflicts !== conflicts || after.status !== 'saved') return;
@@ -167,6 +170,7 @@ function WaitingTable({ app, waiting }: { app: string; waiting: WaitingPayment[]
                         </option>
                       ))}
                       <option value={LEAVE}>{t('received.leave')}</option>
+                      <option value={LATER}>{t('received.later')}</option>
                     </select>
                     {w.similar.length > 0 && <span className="row-note">{t('received.similar')}</span>}
                   </td>
@@ -178,7 +182,7 @@ function WaitingTable({ app, waiting }: { app: string; waiting: WaitingPayment[]
       </div>
       {waiting.length > LISTED && <p className="muted">{t('received.more', { count: LISTED, all: waiting.length })}</p>}
       <div className="button-row">
-        <button type="submit" className="button button-primary" disabled={saving}>
+        <button type="submit" className="button button-primary" disabled={saving || [...choices.values()].every((to) => to === LATER)}>
           {t('received.save')}
         </button>
       </div>

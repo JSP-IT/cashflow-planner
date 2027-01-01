@@ -601,6 +601,7 @@ export const fi: Record<MessageKey, string> = {
   'received.add': 'Lisää toteutuneeksi maksuksi',
   'received.same': 'Sama kuin ”{name}” {date}',
   'received.leave': 'Älä lisää',
+  'received.later': 'Päätä myöhemmin',
   'received.similar': 'Suunnitelmassa on jo samansuuruinen maksu viikon sisällä.',
   'received.more': 'Näytetään uusimmat {count}, kaikkiaan {all}. Loput tulevat, kun olet tallentanut nämä.',
   'received.save': 'Tallenna valinnat',

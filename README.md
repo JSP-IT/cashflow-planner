@@ -700,8 +700,8 @@ in Invoicing since the plan's opening date. A paid invoice is no longer expected
 plan: otherwise the forecast is too low by that amount. The overview and the forecast tell when payments wait.
 
 - **A person chooses,** because the same money may already be there from a bank statement or entered by hand. For each
-  payment: *Add as an actual payment*, *Same as* an entry of the plan, or *Do not add*. Nothing changes before *Save
-  choices*.
+  payment: *Add as an actual payment*, *Same as* an entry of the plan, *Do not add* or *Decide later*. Nothing changes before
+  *Save choices*, and a payment left for later keeps waiting.
 - **The same money:** an entry with the same amount and direction at most seven days from the payment is offered, and the
   nearest one is chosen in advance. The entry stays as it is and remembers the payment. An entry can be joined to one
   payment only.
