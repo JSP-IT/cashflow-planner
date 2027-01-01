@@ -118,7 +118,7 @@ not part of the plan; only what the people of the plan chose for a record is:
 | `source` | The record in that app, 1–80 letters, digits, `_`, `.`, `:` or `-` (`quote:41`, `contract:17`). |
 | `excluded` | `true` when the record is left out of the forecast. |
 | `probability` | The win probability set for a sent quotation, a whole number 0–100, or `null` for none. |
-| `countInFull` | `true` when the record is counted in full although invoices, or a contract made from it, have its money (see [calculations.md](calculations.md#one-sale-once)). Missing when it is not chosen; `false` is read as missing. Since the version after 0.6.0; older versions ignore it. |
+| `countInFull` | `true` when the record is counted in full although invoices, or a contract made from it, have its money (see [calculations.md](calculations.md#one-sale-once)). Missing when it is not chosen; `false` is read as missing. Since 0.7.0; older versions ignore it. |
 
 At most one choice per `app` and `source`, and at most 5,000. A backup without `links` (written before 0.5.0) is read
 as having none. Local mode keeps the choices that a restored backup brings, but has no lines from other apps to use
