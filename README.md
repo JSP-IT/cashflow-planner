@@ -138,7 +138,7 @@ docker run -d -p 8080:8080 --read-only --tmpfs /tmp ghcr.io/jsp-it/cashflow-plan
 Without any settings the container runs in local mode; for a shared plan with single sign-on see
 [Server mode](#server-mode).
 
-**From a release:** download `cashflow-planner-v0.7.0.zip` from the
+**From a release:** download `cashflow-planner-v0.7.1.zip` from the
 [releases](https://github.com/JSP-IT/cashflow-planner/releases), check it against `SHA256SUMS` and copy the
 contents to any static web server (see [Deployment](#deployment)).
 

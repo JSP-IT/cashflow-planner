@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-01
+
 ### Changed
 
 - The import of quotations tells where the file comes from: Quotation Calculator 0.14.0 has a button for it on its settings page.
@@ -298,7 +300,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/JSP-IT/cashflow-planner/compare/v0.5.3...v0.5.4
