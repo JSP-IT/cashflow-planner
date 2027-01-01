@@ -118,6 +118,9 @@ test('exports a backup and restores it after deleting everything', async ({ page
 });
 
 test('imports from Expense Calculator and Quotation Calculator', async ({ page }) => {
+  // The quotations of the sample are from December 2026, and payments expected before the plan
+  // starts are left out, so the day is fixed.
+  await page.clock.setFixedTime(new Date('2026-12-10T12:00:00'));
   await page.goto('./#/plan');
   await page.getByRole('button', { name: 'From Expense Calculator' }).click();
   const expense = page.getByRole('dialog', { name: 'Import from Expense Calculator' });
