@@ -170,7 +170,7 @@ function loadSso(env: NodeJS.ProcessEnv, errors: string[]): Pick<Config, 'public
 }
 
 /** Settings that need a connection to another system. Local mode never uses them, and isolated mode tells so. */
-const OUTBOUND = [
+export const OUTBOUND = [
   'OIDC_CLIENT_ID',
   'OIDC_CLIENT_SECRET',
   'OIDC_CLIENT_SECRET_FILE',

@@ -28,6 +28,10 @@ npm run licenses       # licences of the production dependencies
 - **Local mode is a guarantee.** The page loads its own files, asks `api/config` for its mode and connects to nothing else.
   `e2e/local-mode.spec.ts` records every request. In the browser only `src/session.tsx`, `src/linked.tsx`,
   `src/storage/remote.ts` and `src/components/SuiteBar.tsx` call the server, and only the app's own.
+- **Several organizations.** With `ORGANIZATIONS_PATH` one process has an application of its own for every organization
+  (`server/src/organizations.ts`). So nothing of an organization may be kept in a variable of a module or read from
+  `process.env` outside `index.ts`: it goes through `Config`, and `startApp` in `server/src/start.ts` closes everything it
+  opens. A new setting goes into `hosting` in `start.ts`.
 - **Outbound connections: one gate.** `isolation()` in `server/src/config.ts` refuses `ISOLATED_MODE=true` together with
   `OIDC_ISSUER`, and `server/src/app.ts` creates the sign-in client and
   `services/suite-calls.ts` (every call to another app goes through it) only in server mode. A new

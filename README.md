@@ -191,6 +191,7 @@ where the plan stays in your own browser; the server that serves the page only g
 | Isolated | Partially supported **from version 0.6.0** | Local mode makes no outbound connections, and `ISOLATED_MODE=true` makes sure that a container stays that way. The shared server mode needs single sign-on, so it cannot be isolated. |
 | Headless | Not supported | The plan is made on the screen, and the results already come out as CSV, JSON and a printed report, so a command-line tool would save no step. |
 | Suite-integrated | Supported | Optional, in server mode as a part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite). See [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications). |
+| Several organizations | Supported | One server for organizations that do not share anything, each with its own address, database and sign-in. Off by default. See [Several organizations on one server](#several-organizations-on-one-server). |
 
 | | Local mode | Server mode |
 |---|---|---|
@@ -202,6 +203,58 @@ where the plan stays in your own browser; the server that serves the page only g
 | Data this app owns | Planned and actual payments, scenarios, categories, balances and plan settings | The same as one shared plan, and the choices made about other apps' payments |
 | Synchronization | None: every browser has its own plan | None between devices or apps; everyone works on the same plan, and a change based on an old version is refused |
 | Backup and restore | [A JSON file](#backups-storage-and-offline-use) that you save yourself | [The same file, or the database](#backups-and-import-in-server-mode) |
+
+### Several organizations on one server
+
+An accounting office or a group of companies can serve several organizations from one server process. They share the
+program and the port, and nothing else: each has its own address, database, sign-in, settings and background
+work. Without the setting `ORGANIZATIONS_PATH` nothing of this is in use, and an installation is for one organization as
+always.
+
+`ORGANIZATIONS_PATH` is a folder with a file for each organization. The name of the file, without `.json`, is the name of
+the organization: letters `a`–`z`, numbers and hyphens. The file has the same settings as an installation for one
+organization, for example `/organizations/acme.json`:
+
+```json
+{
+  "PUBLIC_URL": "https://cashflow.acme.example",
+  "OIDC_ISSUER": "https://auth.acme.example/realms/acme",
+  "OIDC_CLIENT_SECRET_FILE": "/run/secrets/acme-oidc"
+}
+```
+
+```bash
+docker build -t cashflow-planner:local .
+docker run -d --name cashflow-planner -p 127.0.0.1:8080:8080 -v cashflow-planner-data:/data -v ./organizations:/organizations:ro \
+  -e ORGANIZATIONS_PATH=/organizations cashflow-planner:local
+```
+
+| Setting | Where | Meaning |
+| --- | --- | --- |
+| `ORGANIZATIONS_PATH` | Environment | The folder with the files. |
+| `ORGANIZATIONS_DATA_PATH` | Environment | Where the data is, by default `/data`. Each organization has a folder there with its name, and its database `cashflow-planner.db` in it. `DATABASE_PATH` is not in use. |
+| `PUBLIC_URL` | File, required | The address of the organization. Its host chooses the organization, so every organization needs a host of its own. |
+| `HOSTS` | File | More hosts that lead to the organization, separated by commas, such as a name that other apps use inside the network. |
+| The settings of single sign-on, the suite and the other apps | File only | The server does not start when one of them is in its environment, because it would concern everybody. |
+| `COOKIE_SECURE`, `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` | Either | In the environment they concern every organization that does not have its own. |
+| `ISOLATED_MODE` | Either | In the environment it concerns every organization, and then no file can have it. |
+
+- The folder is read every five seconds. A new file starts an organization, a changed one starts it again, and a removed
+  one stops it. The others go on. The data of a removed organization stays until you delete its folder.
+- **The reverse proxy must pass on the host** that the person's browser asked for, and let in only the hosts that are in
+  use. `X-Forwarded-Host` does not choose the organization.
+- A file with an unknown setting, or with an address or a database that another organization already has, is not used: the
+  log tells why, and the address answers 404. If such a mistake is made in the file of an organization that runs, it stops
+  until the file is corrected.
+- An organization that cannot start, for example because its database is away, answers 503 and is tried again every 30
+  seconds.
+- An organization that is being stopped or started again answers 503 too. When its file has been taken away, 404 tells
+  that it has stopped and nothing uses its database any more.
+- `/healthz` at any other address tells about the process, and at the organization's address about that organization.
+- An organization without `OIDC_ISSUER` in its file is in local mode: its address only gives out the page, and everything stays in each browser.
+- The organizations share the memory and the processor, are updated together, and all stop if the process stops. The time zone (`TZ`) is the same for everybody. The
+  files can have secrets: let only the server read them. When an organization must not depend on the others in this way,
+  give it an installation of its own.
 
 ### When something is not available
 
@@ -234,7 +287,7 @@ docker run -d -p 8080:8080 --read-only --tmpfs /tmp -e ISOLATED_MODE=true ghcr.i
 Use the suite, which sets everything, or run the app with your own sign-in provider: see [Running it](#running-it).
 
 **Limitations:** local mode does not move the plan between browsers or devices by itself; use a backup file. Server mode
-has one plan per server and no passwords of its own. `ISOLATED_MODE=true` together with `OIDC_ISSUER` stops the start
+has one plan per server, or per [organization](#several-organizations-on-one-server), and no passwords of its own. `ISOLATED_MODE=true` together with `OIDC_ISSUER` stops the start
 with an explanation, because sign-in needs a connection to the provider. It limits only the app's own server: use the
 firewall or an internal container network to limit everything else on the machine. How the modes work in the whole suite:
 [Operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
@@ -558,6 +611,10 @@ sign in again.
   SQLite's online backup, for example
   `docker compose exec cashflow-planner node -e "new (require('node:sqlite').DatabaseSync)('/data/cashflow-planner.db').exec(\"VACUUM INTO '/data/backup.db'\")"`.
   To restore, stop the app and replace the database file (remove the `-wal` and `-shm` files next to it).
+
+With [several organizations](#several-organizations-on-one-server), the folder `/data/<name>` has the database of one
+organization. To restore only one, take its file out of the folder of the organizations, wait until its address answers 404,
+copy its data back and return the file. The folder of the files needs a backup too.
 
 ### Business Suite dashboard
 
