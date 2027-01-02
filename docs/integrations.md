@@ -248,7 +248,7 @@ others:
 | `counterparty` | Text, 0–160 characters, or `null` or missing. |
 | `status` | Text, 1–40 characters. `draft`, `sent`, `accepted`, `active`, `ending`, `ended`, `issued`, `partially_paid` and `overdue` are shown in the interface language; other values as they are. |
 | `probability` | A number from 0 to 100, or `null` or missing. |
-| `url` | Kept only when it is `http` or `https`, without a user name, at the app's internal address or, for a JSP-IT app, at its host name next to Cashflow Planner's own public address (`contracts.example.com` next to `cashflow.example.com`); otherwise the line has no link. |
+| `url` | Kept only when it is `http` or `https`, without a user name, at the app's internal address or, for a JSP-IT app, at its host name next to Cashflow Planner's own public address (`contracts.example.com` next to `cashflow.example.com`, or `acme-contracts.example.com` next to `acme-cashflow.example.com`); otherwise the line has no link. |
 | `origin` | Optional: `{"app": "<app id>", "source": "<record>"}`, the record this one was made from. One of another form is ignored, and the item is kept. |
 
 The answer may also have **`covers`**, a list beside `items` (at most 2000): what the app's invoices have taken over from
