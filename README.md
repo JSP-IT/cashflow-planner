@@ -691,7 +691,9 @@ Suite's compose file:
   `SUITE_CASHFLOW_URLS`, the person is removed or the database is reset.
 - **Answers are untrusted:** the server checks every field (ids, dates in the range, amounts as decimal strings with
   two decimals, lengths), drops what does not fit and keeps a link only when it points to the app's own address (the
-  internal one, or for a JSP-IT app its host name next to this app's public address). Texts are shown as plain text.
+  internal one, or for a JSP-IT app its host name next to this app's public address: `contracts.example.com` next to
+  `cashflow.example.com`, or `acme-contracts.example.com` next to `acme-cashflow.example.com`). Texts are shown as plain
+  text.
 - Without `SUITE_CASHFLOW_URLS`, in local mode or without single sign-on, there is no section and no line from other
   apps, and nothing is asked.
 

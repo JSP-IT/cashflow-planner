@@ -6,6 +6,7 @@ import * as client from 'openid-client';
 import type { Db } from '../db/database.ts';
 import { OidcUnavailableError, type OidcClient } from '../auth/oidc.ts';
 import { sessionProviderTokens, setSessionProviderTokens } from '../auth/sessions.ts';
+import { APP_ID } from '../config.ts';
 import { APP_NAMES, appName, type Language } from '../shared.ts';
 
 /**
@@ -82,7 +83,8 @@ export function nameForUrl(baseUrl: string, lang: Language): string {
 
 /**
  * The addresses an app's links may point to: its internal address and, for a JSP-IT app, its host name in the suite
- * next to this app's public address (contracts.example.com next to cashflow.example.com).
+ * next to this app's public address (contracts.example.com next to cashflow.example.com, and also
+ * acme-contracts.example.com next to acme-cashflow.example.com).
  */
 export function appOrigins(base: string, app: string, publicUrl: string | null): string[] {
   const origins = [new URL(base).origin];
@@ -90,7 +92,14 @@ export function appOrigins(base: string, app: string, publicUrl: string | null):
   if (host && publicUrl) {
     const own = new URL(publicUrl);
     const dot = own.hostname.indexOf('.');
-    if (dot > 0) origins.push(new URL(`${own.protocol}//${host}.${own.hostname.slice(dot + 1)}${own.port ? `:${own.port}` : ''}`).origin);
+    if (dot > 0) {
+      const domain = `${own.hostname.slice(dot)}${own.port ? `:${own.port}` : ''}`;
+      // When this app is at acme-cashflow.example.com, the others are at acme-contracts.example.com.
+      const mine = `-${SUITE_HOSTS[APP_ID]}`;
+      const first = own.hostname.slice(0, dot);
+      const prefix = first.endsWith(mine) ? first.slice(0, 1 - mine.length) : '';
+      for (const name of new Set([host, prefix + host])) origins.push(new URL(`${own.protocol}//${name}${domain}`).origin);
+    }
   }
   return origins;
 }

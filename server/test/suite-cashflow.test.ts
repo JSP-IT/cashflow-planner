@@ -12,6 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { SESSION_COOKIE, sessionProviderTokens, setSessionProviderTokens } from '../src/auth/sessions.ts';
 import { OIDC_COOKIE } from '../src/routes/sso.ts';
 import { amountCents, askedRange, cashflowRange, CASHFLOW_FORCE_MIN_MS, CASHFLOW_REFRESH_MS, MAX_CASHFLOW_ITEMS, MAX_COVERS, readCashflow } from '../src/services/suite-cashflow.ts';
+import { appOrigins, itemLink } from '../src/services/suite-calls.ts';
 import type { LinkedAnswer, SourceLink } from '../src/shared.ts';
 import { linkedLines } from '../../src/forecast/linked.ts';
 import { Client, CLIENT_ID, PUBLIC_URL, type TestApp } from './helpers.ts';
@@ -592,6 +593,20 @@ describe('checking an app’s answer', () => {
     expect(parsed.items[0]).toMatchObject({ title: '<b>Kitchen</b> & co', counterparty: 'Line break Oy', url: `${base}/quotations/41` });
     expect(parsed.items[1]).toMatchObject({ url: null, probability: 75, status: 'own-status', counterparty: '', vat: null });
     expect(parsed.items[2]).toMatchObject({ url: null, amount: 10_000_000_000 });
+  });
+
+  it('keeps a link only under the app’s own address, also when the apps’ names have a common beginning', () => {
+    const own = (publicUrl: string | null) => appOrigins('http://contracts:8080', 'contract-reminder', publicUrl);
+    expect(own(null)).toEqual(['http://contracts:8080']);
+    expect(own('http://localhost:3000')).toEqual(['http://contracts:8080']);
+    expect(own('https://cashflow.example.com')).toEqual(['http://contracts:8080', 'https://contracts.example.com']);
+    expect(own('https://allcashflow.example.com')).toEqual(['http://contracts:8080', 'https://contracts.example.com']);
+    expect(own('https://a-b-cashflow.example.com:8443')).toContain('https://a-b-contracts.example.com:8443');
+    const origins = own('https://acme-cashflow.example.com');
+    expect(origins).toEqual(['http://contracts:8080', 'https://contracts.example.com', 'https://acme-contracts.example.com']);
+    expect(itemLink('https://acme-contracts.example.com/contracts/5', origins)).toBe('https://acme-contracts.example.com/contracts/5');
+    expect(itemLink('https://other-contracts.example.com/contracts/5', origins)).toBeNull();
+    expect(itemLink('https://acme-quotes.example.com/quotes/5', origins)).toBeNull();
   });
 
   it('keeps at most 2000 items, the nearest', () => {
