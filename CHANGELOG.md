@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.8.1] - 2027-01-02
+
 ### Fixed
 
 - The links to quotations, contracts and invoices also work when the addresses of the apps have a common beginning, such as
@@ -325,7 +327,8 @@ Conformance with version 1.0.0 of the JSP-IT application interoperability standa
 - Docker image (unprivileged nginx with a strict Content-Security-Policy), CI with browser and accessibility tests,
   and a release workflow with archives, checksums and a multi-arch container image.
 
-[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/cashflow-planner/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/JSP-IT/cashflow-planner/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/JSP-IT/cashflow-planner/compare/v0.6.0...v0.7.0
